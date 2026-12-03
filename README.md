@@ -1,29 +1,29 @@
 # 灯笼 · Lantern
 
-灯笼 (dēnglong) means "lantern" in Chinese. I named it that because it's basically a little light that's always on in my room, just a very overengineered one.
+灯笼 (dēnglong) means "lantern" in Chinese, a small light that stays on in a room and quietly shows you the way. That is exactly what I wanted this project to be for mine.
 
 ![The board in the afternoon](docs/board.png)
 
 ## Why I made this
 
-I have a TV in my bedroom that was sitting there doing nothing for most of the day. At the same time, I kept forgetting things, like homework I swore was due Friday, or something due at 8 AM instead of midnight. Checking Canvas, my calendar, my email and my phone every single day just wasn't happening. So I figured, why not make the TV tell me instead?
+The TV in my bedroom spent most of the day doing nothing, while I spent most of the day trying to keep track of everything at once: assignments on Canvas, events on my calendar, emails, and the constant stream of notifications on my phone. Checking all of them every day simply wasn't realistic, and the things I forgot were usually the ones that mattered, like an assignment due at 8 AM that I was certain was due at midnight. The solution seemed obvious once I thought about it. If the information was already scattered across all of these places, the TV could gather it and put it in front of me without me having to go looking for it.
 
-Lantern runs on a Raspberry Pi 5 plugged into that TV. It shows my day at 4K, turns the TV on and off by itself, and lets me talk to an AI agent just by typing on a keyboard in front of it. It's been running in my room every day since October.
+Lantern is the result of that idea. A Raspberry Pi 5 connected to the TV shows my day at 4K, decides on its own when the TV should be on, and lets me talk to an AI agent by typing on a keyboard in front of it. It has been running in my room every day since October.
 
 ## What it does
 
-The board shows what's coming up on my Google Calendar, recent emails, notifications from my phone, the weather (with a rain nowcast and the air quality), what's playing on Spotify with synced lyrics, and a few stock prices. The big line under the clock is written by an AI agent ([Hermes](https://github.com/NousResearch/hermes-agent)) a few times a day, and it's usually the one thing I actually need to hear, like "Physics lab first, it's due tonight."
+The board brings together what's coming up on my Google Calendar, recent emails, notifications from my phone, the weather (including a rain nowcast and the air quality), what's playing on Spotify with synced lyrics, and a few stock prices. The most important part, however, is the large line under the clock. An AI agent ([Hermes](https://github.com/NousResearch/hermes-agent)) reads through all of that information a few times a day and writes the one sentence I actually need to hear, such as "Physics lab first, it's due tonight." Everything else on the board exists to support that line.
 
-The TV also runs itself. `tv/director.py` checks every minute what it should be doing based on my school schedule, days off, and whether I'm even home (it looks for my phone on the Wi-Fi). Then it turns the TV on or off and switches the input over HDMI-CEC, so the remote basically never gets touched.
+The TV also runs itself. Every minute, `tv/director.py` decides what the TV should be doing based on my school schedule, days off, and whether I'm home at all, which it figures out by looking for my phone on the Wi-Fi. It then turns the TV on or off and switches the input over HDMI-CEC, so the remote has become almost unnecessary.
 
 ![Asking it something from the keyboard](docs/chat.png)
 
-There's also a Bluetooth keyboard on my desk. The moment I press a key, the TV switches to a chat view, everything I type shows up live on the screen, and Enter sends it to the agent. Answers can come back as cards — checklists, tables, charts, timelines (all the formats are in `tv/data/CARDS.md`) — instead of just a wall of text.
+The keyboard on my desk is the other half of the project. The moment I press a key, the TV switches to a chat view, everything I type appears on the screen as I type it, and pressing Enter sends it to the agent. Instead of answering with a wall of text, the agent can reply with cards, such as checklists, tables, charts and timelines (all of the formats are in `tv/data/CARDS.md`), which are far easier to read from across the room.
 
-A couple of other things ended up in here too:
+Two smaller pieces ended up in here as well:
 
-- **Phone notifications without any app.** I had an old Android phone lying around, so now it sits at home running [Termux](https://termux.dev), reads its own notification shade, and sends anything new to the Pi (`relay/`). Once I read something on my phone, it clears off the board as well.
-- **A wake-up alarm.** On school mornings `wake/` turns the TV on, turns the volume up over CEC, flashes a wake-up page and plays an alarm until I stop it. It skips days off, so no getting woken up at 6:30 on a holiday.
+- **Phone notifications without an app.** An old Android phone that would otherwise be sitting in a drawer now stays at home running [Termux](https://termux.dev). It reads its own notification shade and sends anything new to the Pi (`relay/`), and once I read something on my actual phone, it disappears from the board too.
+- **A wake-up alarm.** On school mornings, `wake/` turns the TV on, raises the volume over CEC, flashes a wake-up page and plays an alarm until I stop it. Because it reads the same schedule as the director, it skips days off on its own.
 
 ## How it fits together
 
@@ -51,19 +51,19 @@ A couple of other things ended up in here too:
 
 ## Hardware
 
-- A Raspberry Pi 5. Heads up: on the Pi 5 the TV has to be on **HDMI1** (`HDMI-A-2`, CEC device `/dev/cec1`). On mine, HDMI0 just never noticed the TV was plugged in at all.
-- Any TV with HDMI-CEC. Mine is a 43" 4K Vizio running at 3840×2160 @ 30 Hz, and yes, it has to be 4K.
+- A Raspberry Pi 5. On the Pi 5, the TV needs to be on **HDMI1** (`HDMI-A-2`, CEC device `/dev/cec1`), because on mine HDMI0 never detected the TV at all.
+- Any TV with HDMI-CEC. Mine is a 43" 4K Vizio running at 3840×2160 @ 30 Hz.
 - A Bluetooth keyboard (I use a Keychron K3).
 - Optional: a spare Android phone for the notifications, and a Blink camera as a second way of telling whether I'm home.
 
 ## Running it yourself
 
-Fair warning: this was built around one room and one schedule (mine), so it's not exactly plug and play. If you want to try it anyway:
+Since this was built around one room and one schedule (mine), it isn't plug and play. If you would like to adapt it anyway:
 
 1. Install the services in `systemd/` with the scripts in `tools/`. The kiosk, CEC and keyboard parts need root.
 2. Change the week in `tv/director.py` (`WEEK`, `ON_SCHOOL`) to your own schedule, and tell it which phone means "home" with `director.py phone <mac-or-router-name>`.
-3. Set `BOARD_LAT` / `BOARD_LON` so the weather is for where you actually live, and not Dublin, CA.
-4. Feed `tv/data/board.json` from anything that follows `CONTRACT.md`. I use an AI agent, but a plain cron script would work too.
+3. Set `BOARD_LAT` / `BOARD_LON` to your own location (the default is Dublin, CA).
+4. Feed `tv/data/board.json` from anything that follows `CONTRACT.md`. I use an AI agent, but a simple cron script would work just as well.
 5. The optional parts read their logins from local files that never get committed: Spotify (`tv/spotify_auth.py`), Blink (`tools/blink_login.py`), and the notification relay token (`~/.hermes/notify.env`).
 
 `hermes/collect_facts.py` is glue for my own accounts (it pulls from a private school dashboard project of mine), so treat it as an example of how I did it rather than something you can run as is. The paths also assume the user `arthur` and the repo at `~/wallpanel`, since that's what it's called on my Pi.
