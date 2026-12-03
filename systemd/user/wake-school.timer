@@ -1,0 +1,7 @@
+[Unit]
+Description=School-day wake alarm
+[Timer]
+OnCalendar=Mon,Tue,Thu,Fri *-*-* 06:30:00
+OnCalendar=Wed *-*-* 08:00:00
+[Install]
+WantedBy=timers.target

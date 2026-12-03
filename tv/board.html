@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hermes board</title>
+<!-- Chinese: Google serves only the character ranges a page uses -->
+<!-- Chinese fonts are local (GB2312 subsets): the Pi has no CJK system font and Google slices could fail to load -->
+<style>
+  /* Same design language as the morning brief's TV layout: two bands, Fraunces + sans,
+     warm greys, one clay accent, hairlines, no cards or shadows. Built for 3840x2160 at 2.5x. */
+  @font-face { font-family:"Noto Serif SC"; font-weight:600; src:url("fonts/NotoSerifSC-600-sub.woff2") format("woff2"); }
+  @font-face { font-family:"Noto Sans SC"; font-weight:400 600; src:url("fonts/NotoSansSC-sub.woff2") format("woff2"); }
+  @font-face { font-family:Fraunces; font-weight:600; src:url('fonts/fraunces-600.woff2') format('woff2'); }
+  /* EB Garamond: the morning brief's serif (lining figures switched on below) */
+  @font-face { font-family:'EB Garamond'; font-weight:400; src:url('fonts/ebg-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family:'EB Garamond'; font-weight:500; src:url('fonts/ebg-latin-500-normal.woff2') format('woff2'); }
+  @font-face { font-family:'EB Garamond'; font-weight:600 700; src:url('fonts/ebg-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family:'EB Garamond'; font-style:italic; font-weight:400; src:url('fonts/ebg-latin-400-italic.woff2') format('woff2'); }
+  @font-face { font-family:'EB Garamond'; font-style:italic; font-weight:500 700; src:url('fonts/ebg-latin-500-italic.woff2') format('woff2'); }
+  :root { --top:#F8F8F4; --bot:#FBFBF8; --ink:#25292D; --body:#5C625E; --rule:#E4E7E1; --band:#E0E4DD;
+          --faint:#A9B0AA; --clay:#4D7A57; --green:#4D7A57; --sage:#9DB4A1; --red:#B0524A; --rose:#C99088; }
+  * { box-sizing:border-box; }
+  body, svg text { font-variant-numeric:lining-nums; }
+  html { zoom:2.5; }          /* set from the screen width by fitZoom(): layout is 1536 CSS px wide */
+  html,body { margin:0; height:100%; overflow:hidden; cursor:none; }
+  body { display:grid; grid-template-rows:auto 1fr auto; background:var(--bot); color:var(--body);
+         font:17.5px/1.42 "EB Garamond","Noto Serif SC",Georgia,serif; }
+
+  .top { background:var(--top); border-bottom:1px solid var(--band); padding:36px 48px 28px;
+         display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); column-gap:56px;
+         /* one shared grid so each left item sits level with its right-hand row */
+         grid-template-areas:"date meta" "clock terrain" "h1 acts"; align-items:center; }
+  .date { grid-area:date; } .clock { grid-area:clock; } h1 { grid-area:h1; align-self:start; }
+  .meta { grid-area:meta; } #tslot { grid-area:terrain; aspect-ratio:840 / 170; margin-top:8px; } .acts { grid-area:acts; align-self:start; }
+  .date { font-size:22px; font-style:italic; color:#56705E; }
+  .clock { font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:500; font-size:150px; line-height:1;
+           color:var(--ink); letter-spacing:-.02em; margin-top:6px; }
+  h1 { font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:500; font-size:32px; line-height:1.15; color:var(--ink);
+       margin:4px 0 0; }
+  /* hard caps so nothing pushes the layout around; push_board.py keeps the text short anyway */
+  h1, .act p, li span:not(.when), .quiet { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; }
+  h1 { -webkit-line-clamp:2; }
+  .act p, li span:not(.when) { -webkit-line-clamp:2; }
+  .right { display:flex; flex-direction:column; justify-content:flex-end; min-width:0; }
+  .meta { display:flex; justify-content:space-between; gap:24px; font-size:16px; }
+  .meta .power.hermes, .meta .power.soon { color:var(--clay); }
+  .meta > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .meta .power { flex:none; }
+  .music b { color:var(--ink); font-weight:600; }
+  /* footer: portfolio while it exists, the Pi's health only when something is off */
+  .foot { display:flex; gap:22px; align-items:baseline; padding:10px 48px 14px; border-top:1px solid var(--rule);
+          font-size:16px; color:var(--body); white-space:nowrap; overflow:hidden; }
+  .foot:empty { display:none; }
+  .foot b { color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
+  .foot .up { color:var(--green); } .foot .dn { color:var(--red); }
+  .foot .lab { font-weight:600; color:var(--ink); }
+  .foot .warn { color:var(--red); }
+  .foot .sep { color:var(--faint); }
+
+  /* ---- lyrics (Apple Music-style): one column on the spring; the current line full ink,
+     the next one waiting below smaller and faint, the last one lifting away softly blurred ---- */
+  section.foryou { display:flex; flex-direction:column; }
+  #lyr { position:relative; flex:none; margin-top:auto; height:0; overflow:hidden; border-top:1px solid transparent;
+         transition:height 520ms var(--spring), border-color 400ms var(--soft); }
+  body.lyrics #lyr { height:128px; border-top-color:var(--rule); }
+  .lcol { position:absolute; left:0; right:0; top:14px; will-change:transform; transition:transform 640ms var(--spring); }
+  .ll { padding:4px 0; line-height:1.22; font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:600; font-size:24px;
+        color:var(--ink); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; transform-origin:0 50%;
+        opacity:.22; transform:scale(.8); transition:opacity 480ms var(--soft), transform 640ms var(--spring), filter 480ms var(--soft); }
+  .ll.on { opacity:1; transform:none; }
+  .ll.far { opacity:0; }                          /* only the current line and the next one show */
+  .ll.past { opacity:0; transform:translateY(-6px) scale(.86); filter:blur(3px); }
+  .ll.gap { letter-spacing:.3em; }
+  .ll.gap.on span { display:inline-block; animation:breathe 1.6s var(--soft) infinite alternate; }
+  .ll.gap.on span:nth-child(2) { animation-delay:.25s; } .ll.gap.on span:nth-child(3) { animation-delay:.5s; }
+  @keyframes breathe { from { opacity:.25; } to { opacity:1; } }
+
+  /* ---- album cover ---- */
+  .music .cover { width:30px; height:30px; border-radius:4px; object-fit:cover; vertical-align:-9px; margin-right:10px;
+                  animation:fadeIn 500ms var(--soft) both; }
+  #updated.music.art .mprog { left:62px; }
+  /* ---- weather icons: line drawings; rays turn, rain falls, snow drifts, clouds breathe ---- */
+  .wx { fill:none; stroke:#2E2C27; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .wx .cloud { fill:var(--top); }
+  .wx .sun { fill:#D8B25A; stroke:none; }
+  .wx .rays { stroke:#D8B25A; stroke-width:2.4; transform-box:fill-box; transform-origin:50% 50%; animation:spin 60s linear infinite; }
+  .wx .stars { fill:#2E2C27; stroke:none; }
+  .wx .stars path { transform-box:fill-box; transform-origin:50% 50%; animation:twinkle 3.2s ease-in-out infinite alternate; }
+  .wx .stars path:nth-child(2) { animation-delay:-1.1s; } .wx .stars path:nth-child(3) { animation-delay:-2.3s; }
+  @keyframes twinkle { from { opacity:.25; transform:scale(.7); } to { opacity:.9; transform:none; } }
+  .wx .drop { animation:fall 1.1s linear infinite; }
+  .wx .drop:nth-child(2) { animation-delay:-.35s; } .wx .drop:nth-child(3) { animation-delay:-.7s; }
+  .wx .drop:nth-child(4) { animation-delay:-.2s; } .wx .drop:nth-child(5) { animation-delay:-.55s; } .wx .drop:nth-child(6) { animation-delay:-.9s; }
+  .wx .flake { fill:#2E2C27; stroke:none; animation:drift 2.6s ease-in-out infinite; }
+  .wx .flake:nth-child(2) { animation-delay:-.9s; } .wx .flake:nth-child(3) { animation-delay:-1.7s; }
+  .wx .bolt { fill:#D8B25A; stroke:none; animation:flash 4s steps(1) infinite; }
+  .wx .fogl { animation:sway 6s ease-in-out infinite alternate; } .wx .fogl:nth-child(2) { animation-delay:-2s; }
+  .wx .float { animation:sway 7s ease-in-out infinite alternate; }
+  .dicon { display:inline-block; width:22px; height:24px; vertical-align:-6px; margin-right:6px; }
+  .dicon .wx * { animation:none !important; }
+  .dicon .stars { display:none; }                /* too small to read as stars next to the date */
+  .rainz { stroke:#8A8579; stroke-width:1.5; stroke-linecap:round; opacity:.55; animation:fall 1.3s linear infinite; }
+  @keyframes spin  { to { transform:rotate(360deg); } }
+  @keyframes fall  { from { transform:translateY(-5px); opacity:0; } 30% { opacity:1; } to { transform:translateY(7px); opacity:0; } }
+  @keyframes drift { 0%,100% { transform:translate(0,-2px); } 50% { transform:translate(2px,3px); } }
+  @keyframes flash { 0%,88% { opacity:0; } 90%,94% { opacity:1; } 92% { opacity:.3; } }
+  @keyframes sway  { from { transform:translateX(-2px); } to { transform:translateX(3px); } }
+  /* ---- NOW glides: moved every second, the move itself is a 1 s linear transition ---- */
+  #nowg, .acts { display:none !important; }
+  /* ---- the island (iOS Dynamic Island): a black pill in the sky that only exists while something is live:
+     an AI alert that really matters, a deadline in the next hour, or music. It morphs between sizes on a spring. ---- */
+  .top > #island { position:absolute; z-index:4; top:30px; left:0; height:0; width:0; border-radius:999px; background:#121513;
+    color:#F2F2EE; overflow:hidden; opacity:0; transform:translateX(-50%) scale(.6); pointer-events:none;
+    box-shadow:0 10px 30px rgba(20,28,24,.18), 0 2px 6px rgba(20,28,24,.12);
+    transition:width 620ms var(--spring), height 620ms var(--spring), border-radius 620ms var(--spring),
+               transform 620ms var(--spring), opacity 300ms var(--soft); }
+  .top > #island.on { opacity:1; transform:translateX(-50%) scale(1); }
+  .isl-in { position:absolute; left:0; top:0; width:max-content; display:flex; align-items:center; gap:16px; padding:12px 18px;
+    animation:fadeIn 420ms var(--soft) both; white-space:nowrap; }
+  .isl-in .art { width:64px; height:64px; border-radius:14px; object-fit:cover; flex:none; }
+  .isl-in .noart { display:block; background:linear-gradient(135deg, #9DB4A1, #4D7A57); }
+  .isl-in .txt { display:flex; flex-direction:column; min-width:0; max-width:420px; }
+  .isl-in .t1 { font-size:23px; font-weight:600; color:#FFFFFF; line-height:1.15; overflow:hidden; text-overflow:ellipsis; }
+  .isl-in .t2 { font-size:18px; color:#A8B0AA; font-style:italic; line-height:1.2; overflow:hidden; text-overflow:ellipsis; }
+  .isl-in .bar { position:relative; height:4px; border-radius:2px; background:#3A403C; margin-top:9px; overflow:hidden; width:300px; }
+  .isl-in .bar i { position:absolute; inset:0; background:#9DB4A1; transform-origin:0 50%; transform:scaleX(0); }
+  .isl-in .eqs { width:26px; height:22px; flex:none; overflow:visible; margin:0; }
+  .isl-in .eqs rect { fill:#9DB4A1; transform-box:fill-box; transform-origin:50% 100%; animation:eq 900ms ease-in-out infinite alternate; }
+  .isl-in .eqs rect:nth-child(2) { animation-duration:610ms; animation-delay:-300ms; } .isl-in .eqs rect:nth-child(3) { animation-duration:1010ms; animation-delay:-520ms; }
+  .isl-in .eqs rect:nth-child(4) { animation-duration:720ms; animation-delay:-160ms; }
+  .isl-in .dot { width:12px; height:12px; border-radius:50%; flex:none; background:#E2BE5E; animation:breathe 1.1s var(--soft) infinite alternate; }
+  .isl-in .dot.red { background:#E0846A; }
+  .isl-in .alert { font-size:24px; font-weight:500; color:#FFFFFF; max-width:520px; overflow:hidden; text-overflow:ellipsis; }
+  .isl-in .cd { font-size:24px; font-weight:600; color:#E2BE5E; font-variant-numeric:tabular-nums lining-nums; margin-left:6px; }
+  .isl-in .ring { width:30px; height:30px; transform:rotate(-90deg); flex:none; margin:0; }
+  .isl-in .ring circle { fill:none; stroke-width:3.5; } .isl-in .ring .bg { stroke:#3A403C; } .isl-in .ring .fg { stroke:#E2BE5E; stroke-linecap:round; }
+  .isl-in .mini { display:flex; align-items:center; gap:8px; margin-left:10px; padding-left:16px; border-left:1px solid #2C322E; }
+  .isl-in .mini img { width:30px; height:30px; border-radius:7px; object-fit:cover; }
+  .isl-in .mini .eqs { width:18px; height:16px; }   /* removed 12/1: the landscape replaced the NOW stake and the time blocks */
+  #nowg { transition:none; }   /* moves <1 px a minute; a 1 s glide every second redrew the whole 4K frame nonstop */
+  /* ---- terrain redraws itself from the left (welcome home) ---- */
+  .tline.draw { stroke-dasharray:1; stroke-dashoffset:1; animation:drawln 1600ms var(--soft) forwards; }
+  /* ---- clock digits roll over ---- */
+  /* clip only top/bottom (for the digit roll): the 9's bowl overhangs its advance width, and overflow:hidden cut it off */
+  .clock .dg { display:inline-block; position:relative; overflow:visible; clip-path:inset(0 -.3em); vertical-align:top; height:1em; line-height:1; }
+  .clock .dg > span { display:block; color:transparent; padding:0 .12em; margin:0 -.12em;   /* room for overhang: background-clip:text only paints inside the box */
+    background:linear-gradient(180deg, var(--clock1, #3E5A47) 15%, var(--clock2, #25292D) 95%); -webkit-background-clip:text; background-clip:text; }
+  /* ---- deadlines: under 30 min the countdown runs in seconds and breathes ---- */
+  li .when { font-variant-numeric:tabular-nums; }
+  li.soon .when { animation:breathe 1.4s var(--soft) infinite alternate; font-weight:600; }
+  /* ---- what changed since the last update: slides in, clay underline fades ---- */
+  li.fresh { animation:msgIn 620ms var(--spring) both; }
+  li.fresh > b { background:linear-gradient(var(--clay), var(--clay)) 0 100% / 100% 2px no-repeat;
+                 animation:underline 5s var(--soft) 600ms forwards; }
+  @keyframes underline { to { background-size:0 2px; } }
+  /* ---- Hermes at work: a small clay dot by the date ---- */
+  .hdot { position:absolute; left:-20px; top:50%; margin-top:-4px; width:8px; height:8px; border-radius:50%; background:var(--clay); opacity:0; transform:scale(.4); transition:opacity 400ms var(--soft), transform 400ms var(--spring); }
+  .hdot.on { opacity:1; transform:none; animation:breathe 1s var(--soft) infinite alternate; }
+  /* ---- wind-down: a ring counting the last 30 minutes ---- */
+  .ring { width:16px; height:16px; vertical-align:-3px; margin-left:8px; transform:rotate(-90deg); }
+  .ring circle { fill:none; stroke-width:2.5; }
+  .ring .bg { stroke:var(--rule); } .ring .fg { stroke:var(--clay); stroke-linecap:round; transition:stroke-dashoffset 1s linear; }
+  body, .top, .bot, .foot { transition:background-color 60s linear, color 60s linear; }
+  h1.swap { animation:fadeIn 700ms var(--soft) both; }
+  /* terrain: blocks sit under their own stretch of time */
+  .acts { margin:4px 2.381% 0; }
+  /* Spotify progress: a hairline the GPU fills between updates */
+  #updated.music { position:relative; padding-bottom:6px; }
+  .mprog { position:absolute; left:22px; right:0; bottom:0; height:2px; background:var(--rule); border-radius:1px; overflow:hidden; }
+  .mprog i { position:absolute; inset:0; background:var(--clay); transform-origin:0 50%; transform:scaleX(0); will-change:transform; }
+  .music svg { display:inline; width:14px; height:12px; margin:0 8px 0 0; vertical-align:-1px; overflow:visible; }
+  /* equaliser bars bounce while a track plays (a loop: Spotify no longer gives apps the beat) */
+  .music .eq { fill:var(--ink); transform-box:fill-box; transform-origin:50% 100%;
+               animation:eq 900ms ease-in-out infinite alternate; }
+  .music .eq:nth-child(1) { animation-duration:820ms; }
+  .music .eq:nth-child(2) { animation-duration:610ms; animation-delay:-300ms; }
+  .music .eq:nth-child(3) { animation-duration:1010ms; animation-delay:-520ms; }
+  .music .eq:nth-child(4) { animation-duration:720ms; animation-delay:-160ms; }
+  @keyframes eq { 0% { transform:scaleY(.2); } 45% { transform:scaleY(1); } 70% { transform:scaleY(.55); } 100% { transform:scaleY(.85); } }
+  svg { width:100%; height:auto; display:block; margin-top:8px; }
+  .acts { display:flex; margin-top:4px; }
+  .act { flex:1; padding:0; border-left:1px solid var(--rule); min-width:150px; }
+  .act > * { padding-left:18px; padding-right:8px; }
+  .act:first-child { border:0; } .act:first-child > * { padding-left:0; }
+  .act b { display:block; color:var(--ink); font-size:17px; font-weight:600; margin-bottom:0; }
+  .act p { margin:0; font-size:17px; }
+
+  .bot { padding:32px 48px 36px; overflow:hidden; display:grid;
+         grid-template-columns:minmax(0,6fr) minmax(0,5fr) minmax(0,5fr); }
+  section { padding:0 36px; border-left:1px solid var(--rule); min-width:0; overflow:hidden; }
+  section:first-child { padding-left:0; border-left:0; }
+  h2 { font-size:23px; font-weight:600; color:var(--ink); margin:0 0 10px; }
+  h2.sub { margin-top:28px; }
+  ol { list-style:none; margin:0; padding:0; counter-reset:n; }
+  li { counter-increment:n; padding:12px 0 12px 30px; position:relative; border-top:1px solid var(--rule); }
+  li:before { content:counter(n); position:absolute; left:0; color:var(--faint); }
+  li b { display:block; color:var(--ink); font-size:20px; font-weight:500; }
+  li span { font-size:17px; display:block; }
+  li .when { float:right; margin-left:12px; font-size:17px; }
+  li.urgent .when, li.urgent:before { color:var(--green); }
+  li.late .when, li.late:before { color:var(--red); }
+  .focus li { padding:16px 0 16px 40px; }
+  .focus li:before { font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-size:24px; line-height:1; color:var(--clay); }
+  .focus li b { font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:600; font-size:28px; line-height:1.2; margin-bottom:6px; }
+  .focus li span { font-size:19px; }
+  .focus li + li b { font-size:22px; margin-bottom:0; }        /* only the first item gets detail */
+  /* Due and Grades are one line per row so the column never overflows */
+  .list li b, .list li span:not(.when) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .quiet { font-size:18px; font-style:italic; color:var(--faint); padding:12px 0; border-top:1px solid var(--rule); }
+  /* ambient rows (ambient.py): countdowns under Coming up, goal lines under For you. Numbered lists
+     elsewhere; these use a small glyph instead so they read as standing facts, not tasks. */
+  ol.amb li { padding-left:30px; }
+  ol.amb li:before { content:''; width:8px; height:8px; border-radius:50%; top:21px; left:4px; background:var(--faint); opacity:.55; }
+  ol.amb li.break:before, ol.amb li.event:before { background:var(--clay); opacity:.8; }
+  ol.amb li.birthday:before { background:#4D7A57; opacity:.85; }
+  ol.amb .when b { display:inline; font-size:17px; color:var(--ink); font-variant-numeric:tabular-nums; }
+  ol.amb li.one { padding-top:9px; padding-bottom:9px; }
+  ol.amb li.one:before { top:18px; }
+  #countWrap h2.sub { margin-top:18px; }
+  ol.amb li.one > b em { font-style:normal; font-weight:400; font-size:14px; color:var(--faint); margin-left:8px; }
+  #due:empty + #gradesWrap h2.sub, #due:empty + #gradesWrap:empty + #countWrap h2.sub { margin-top:0; }
+  .goals li b, .goals li span:not(.when) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+
+  /* ---- Hermes at work: a small dark terminal card under "Right now" while the agent runs ----
+     Fed by the tv-status plugin through agentstate.py; no AI touches what it shows. */
+  section.focus { display:flex; flex-direction:column; }
+  #hx { flex:none; margin-top:auto; background:#25231F; color:#D9D6CC; border-radius:12px; overflow:hidden;
+        font:13.5px/1.5 ui-monospace,'SF Mono','JetBrains Mono',Menlo,'DejaVu Sans Mono',monospace;
+        max-height:0; opacity:0; transform:translateY(14px); pointer-events:none;
+        transition:max-height 560ms var(--spring), height 560ms var(--spring), opacity 360ms var(--soft), transform 560ms var(--spring); }
+  #hx.on { max-height:420px; opacity:1; transform:none; }
+  #hx .hx-head { display:flex; align-items:center; gap:10px; padding:11px 18px 9px; border-bottom:1px solid #38352F;
+                 font-size:11.5px; letter-spacing:.09em; text-transform:uppercase; color:#8F8C80; }
+  #hx .hx-dot { width:8px; height:8px; border-radius:50%; background:#4D7A57; flex:none; }
+  #hx.busy .hx-dot { background:var(--clay); animation:breathe 900ms var(--soft) infinite alternate; }
+  #hx .hx-title { color:#EDEAE0; font-weight:600; }
+  #hx .hx-src { flex:1; }
+  #hx .hx-time { font-variant-numeric:tabular-nums; }
+  #hx .hx-body { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:10px 18px 14px; }
+  #hx.shot .hx-body { grid-template-columns:minmax(0,1fr) 250px; }
+  #hx .hx-lines > div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #hx .hx-lines .dim { color:#7D7A6E; }
+  #hx .hx-lines .out { color:#A9A699; padding-left:2ch; }
+  #hx .hx-lines .bad { color:#E0846A; }
+  #hx .hx-lines .ok { color:#8DAA8D; }
+  #hx .tag { display:inline-block; min-width:9ch; color:#8F8C80; }
+  #hx .ps { color:var(--clay); font-weight:700; }
+  #hx .cur { display:inline-block; width:.55em; height:1.05em; margin-left:2px; vertical-align:-.15em; background:var(--clay);
+             animation:blinkc 1s steps(1) infinite; }
+  @keyframes blinkc { 50% { opacity:0; } }
+  #hx .think i { display:inline-block; font-style:normal; animation:breathe 1.2s var(--soft) infinite alternate; }
+  #hx .think i:nth-child(2) { animation-delay:.2s; } #hx .think i:nth-child(3) { animation-delay:.4s; }
+  #hx .hx-shot { width:250px; height:156px; object-fit:cover; object-position:top; border-radius:8px; border:1px solid #38352F; display:none; background:#1B1A17; }
+  #hx.shot .hx-shot { display:block; }
+  /* background jobs: one quiet line, no output, no screenshot */
+  #hx.cron { background:#2D2B26; color:#B9B6AA; font-size:12.5px; }
+  #hx.cron .hx-head { border-bottom:0; padding:9px 16px 3px; }
+  #hx.cron .hx-body { padding:0 16px 10px; }
+  #hx.cron .hx-lines .dim, #hx.cron .hx-lines .out { display:none; }
+  #hx.cron.shot .hx-body { grid-template-columns:minmax(0,1fr); } #hx.cron .hx-shot { display:none !important; }
+
+  /* wind-down: from 30 min before the TV turns off for the night */
+  body.wind .clock { opacity:.75; }
+  body.wind .meta .power { color:var(--clay); }
+
+  /* ---- chat mode (keyboard station) ------------------------------------------------
+     Motion: one spring curve for everything that moves (slight overshoot, settles in
+     ~600 ms), a softer one for fades. Only transform, opacity and filter animate, so the
+     compositor does the work. */
+  :root { --spring: linear(0.000, 0.038, 0.130, 0.250, 0.378, 0.502, 0.616, 0.714, 0.796, 0.862, 0.913, 0.951, 0.979, 0.997, 1.009, 1.016, 1.019, 1.020, 1.019, 1.017, 1.014, 1.012, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1.000);
+          --soft: linear(0.000, 0.049, 0.160, 0.294, 0.427, 0.548, 0.652, 0.738, 0.806, 0.860, 0.900, 0.930, 0.952, 0.968, 0.979, 0.987, 0.992, 0.996, 0.998, 0.999, 1.000); }
+  /* The board never moves. A small screenshot of it, blurred once into a canvas (#snap),
+     fades and settles over it; only #snap and #chat animate, both cheap GPU layers. Once the
+     chat is open the board underneath is hidden so it costs nothing to composite. */
+  #snap { position:fixed; inset:0; z-index:4; width:100%; height:100%; pointer-events:none; opacity:0;
+          transform:scale(1.02); will-change:transform, opacity;
+          transition:opacity 380ms var(--soft), transform 620ms var(--spring); }
+  body.chat #snap { opacity:1; transform:none; }
+  .top, .bot { transition:opacity 380ms var(--soft); }
+  body.chat.nosnap .top, body.chat.nosnap .bot { opacity:.08; }       /* no snapshot yet: just fade */
+  body.chat.settled .top, body.chat.settled .bot { visibility:hidden; }
+  /* only as wide as its column (less to fill each frame); kept at a hair above zero opacity
+     so its layer is drawn ahead of time and the first open doesn't stall */
+  #chat { position:fixed; top:0; bottom:0; left:calc(50% - 700px); width:1400px; z-index:5; pointer-events:none;
+          display:grid; will-change:transform, opacity;
+          grid-template-rows:auto minmax(0,1fr) auto; padding:52px 0 56px;
+          opacity:.001; transform:translateY(32px) scale(.985);
+          transition:opacity 360ms var(--soft), transform 620ms var(--spring); }
+  body.chat #chat { opacity:1; transform:none; }
+  /* text keeps a 960 px reading column centered in the 1400 px chat; multi-card replies use it all */
+  .chat-head, .msg .who, .msg .text, .msg .say, .msg .thinking, .msg .quiet, .draft, .hint, .cards.n1 { margin-left:220px; margin-right:220px; }
+  .chat-head { display:flex; justify-content:space-between; align-items:baseline; font-size:15px;
+               letter-spacing:.06em; text-transform:uppercase; color:var(--ink); }
+  .chat-head .kb { color:var(--faint); letter-spacing:.04em; text-transform:none; transition:color 400ms; }
+  .chat-head .kb.on { color:var(--body); }
+  .chat-head .kb.on:before { content:''; display:inline-block; width:7px; height:7px; border-radius:50%;
+                             background:var(--clay); margin-right:9px; vertical-align:2px; }
+  .log { display:flex; flex-direction:column; justify-content:flex-end; gap:30px; overflow:hidden; padding:36px 0 30px; }
+  .msg { flex:none; animation:msgIn 620ms var(--spring) both; }
+  .msg .who { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); margin-bottom:6px; }
+  .msg.user .text { font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:600; font-size:30px; line-height:1.2; color:var(--ink); }
+  .msg.hermes .who { color:var(--clay); }
+  .msg.hermes .say { font-size:21px; line-height:1.45; color:var(--ink); animation:fadeIn 420ms var(--soft) both; }
+  .msg.hermes .quiet { font-size:17px; color:var(--faint); }
+  .thinking { width:260px; height:34px; display:block; }
+  .thinking path { fill:none; stroke:var(--clay); stroke-width:2.5; stroke-linecap:round;
+                   stroke-dasharray:32 68; animation:draw 1.5s linear infinite; }
+  .draft { border-top:1px solid var(--rule); padding-top:22px; min-height:92px; font-family:'EB Garamond','Noto Serif SC',Georgia,serif;
+           font-weight:600; font-size:44px; line-height:1.18; color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .draft .ph { color:var(--faint); }
+  .draft .ch { animation:chIn 200ms var(--soft) both; }
+  .caret { display:inline-block; width:3px; height:.95em; margin:0 1px -0.1em; background:var(--clay); border-radius:2px;
+           animation:blink 1.1s steps(1) infinite; }
+  .draft.typing .caret { animation:none; }
+  .hint { margin-top:12px; font-size:14px; letter-spacing:.04em; color:var(--faint); }
+
+  /* ---- reply cards (Hermes's generative UI): hairlines, small caps, serif numbers ---- */
+  .cards { display:grid; gap:0 40px; margin-top:20px; }
+  .cards.n2 { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .cards.n3 { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .card li:before { content:none; }
+  .card li { position:relative; }
+  .card { border-top:1px solid var(--rule); padding-top:12px; min-width:0;
+          animation:msgIn 620ms var(--spring) both; animation-delay:calc(var(--i) * 80ms + 120ms); }
+  .card h3 { margin:0 0 8px; font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
+  .card, .card li, .card td { font-size:17px; line-height:1.45; color:var(--body); }
+  .card b, .card .ink { color:var(--ink); font-weight:600; }
+  .card ul, .card ol { list-style:none; margin:0; padding:0; }
+  .card li { padding:7px 0; border-top:1px solid var(--rule); }
+  .card li:first-child { border-top:0; }
+  .card .num { font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:600; color:var(--ink); }
+  .c-steps { counter-reset:n; }
+  .c-steps li { counter-increment:n; padding-left:34px; position:relative; }
+  .card .c-steps li:before { content:counter(n); position:absolute; left:0; font-family:'EB Garamond','Noto Serif SC',Georgia,serif;
+                       font-weight:600; font-size:20px; color:var(--clay); line-height:1.2; }
+  .c-steps li span, .c-tl li span, .c-ag li span { display:block; font-size:15px; }
+  .c-check li { padding-left:30px; position:relative; }
+  .c-check li:before { content:''; position:absolute; left:0; top:11px; width:14px; height:14px; border:1.5px solid var(--faint); border-radius:3px; }
+  .c-check li.done { color:var(--faint); text-decoration:line-through; }
+  .c-check li.done:after { content:''; position:absolute; left:4px; top:12px; width:5px; height:9px; border:solid var(--clay);
+                           border-width:0 2px 2px 0; transform:rotate(45deg); animation:fadeIn 300ms var(--soft) both;
+                           animation-delay:calc(var(--i) * 80ms + 500ms); }
+  .card table { width:100%; border-collapse:collapse; }
+  .card th { text-align:left; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink); padding:4px 8px 6px 0; }
+  .card td { padding:6px 8px 6px 0; border-top:1px solid var(--rule); }
+  .c-stat .num { font-size:56px; line-height:1; display:block; letter-spacing:-.01em; }
+  .c-stat .lab { display:block; margin-top:6px; }
+  .delta { font-size:15px; color:var(--clay); margin-left:8px; font-family:"EB Garamond","Noto Serif SC",Georgia,serif; font-weight:600; }
+  .delta.up { color:#4D7A57; }
+  .c-stats { display:flex; gap:28px; }
+  .c-stats > div { flex:1; min-width:0; }
+  .c-stats .num { font-size:38px; line-height:1.05; display:block; }
+  .c-quote blockquote { margin:0; font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:600; font-size:24px; line-height:1.3; color:var(--ink); }
+  .c-quote .by { margin-top:8px; font-size:14px; letter-spacing:.06em; text-transform:uppercase; }
+  .c-def .term { font-family:'Noto Serif SC',Fraunces,Georgia,serif; font-weight:600; font-size:40px; color:var(--ink); line-height:1.15; }
+  .c-def .reading { font-size:18px; color:var(--ink); margin-top:2px; }
+  .c-def .meaning { margin-top:6px; }
+  .c-count .num { font-size:52px; line-height:1; display:block; font-variant-numeric:tabular-nums; }
+  .c-kv li { display:flex; justify-content:space-between; gap:16px; }
+  .c-kv li b { font-weight:400; color:var(--body); }
+  .c-kv li span { color:var(--ink); text-align:right; }
+  .c-call { border-top:0; border-left:3px solid var(--faint); padding:4px 0 4px 16px; }
+  .c-call.warn { border-left-color:var(--clay); } .c-call.good { border-left-color:#4D7A57; }
+  .c-call p { margin:0; color:var(--ink); font-size:18px; }
+  .c-code pre { margin:0; padding:12px 14px; background:var(--top); border:1px solid var(--rule); border-radius:4px;
+                font:15px/1.5 ui-monospace, "DejaVu Sans Mono", monospace; color:var(--ink); white-space:pre-wrap; }
+  .c-cmp { display:flex; gap:24px; } .c-cmp > div { flex:1; min-width:0; }
+  .c-cmp h4 { margin:0 0 4px; font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-size:20px; color:var(--ink); }
+  .c-tl li, .c-ag li { display:grid; grid-template-columns:70px 1fr; gap:12px; }
+  .c-tl li em, .c-ag li em { font-style:normal; font-family:'EB Garamond','Noto Serif SC',Georgia,serif; font-weight:600; color:var(--clay); }
+  .c-tl ol { border-left:2px solid var(--rule); margin-left:2px; padding-left:14px; }
+  .c-tl li { border-top:0; }
+  .c-prog li { border-top:0; padding:5px 0; }
+  .c-prog .row { display:flex; justify-content:space-between; font-size:15px; }
+  .c-prog .track { height:6px; background:var(--rule); border-radius:3px; margin-top:5px; overflow:hidden; }
+  .c-prog .fill { height:100%; background:var(--clay); border-radius:3px; transform-origin:0 50%;
+                  animation:grow 900ms var(--spring) both; animation-delay:calc(var(--i) * 80ms + 250ms); }
+  .chart { width:100%; height:auto; display:block; overflow:visible; }
+  .chart text { font:13px "EB Garamond","Noto Serif SC",Georgia,serif; fill:var(--body); }
+  .chart .v { font:600 14px 'EB Garamond','Noto Serif SC',Georgia,serif; fill:var(--ink); }
+  .chart .bar { fill:var(--ink); transform-box:fill-box; transform-origin:50% 100%; animation:rise 800ms var(--spring) both; }
+  .chart .bar.hi { fill:var(--clay); }
+  .chart .ln { fill:none; stroke:var(--clay); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round;
+               stroke-dasharray:1; stroke-dashoffset:1; animation:drawln 1100ms var(--soft) forwards; animation-delay:300ms; }
+  .chart .dot { fill:var(--ink); animation:fadeIn 300ms var(--soft) both; animation-delay:1100ms; }
+  .chart .seg { fill:none; stroke-width:16; transform:rotate(-90deg); transform-origin:50% 50%;
+                animation:sweep 1000ms var(--spring) both; animation-delay:250ms; }
+  .chart .ctr { font:600 26px 'EB Garamond','Noto Serif SC',Georgia,serif; fill:var(--ink); }
+  .legend li { border-top:0; padding:2px 0; display:flex; gap:10px; align-items:center; font-size:15px; }
+  .legend i { width:10px; height:10px; border-radius:2px; flex:none; }
+  .c-donut { display:grid; grid-template-columns:150px 1fr; gap:20px; align-items:center; }
+  /* board.html?still: no motion, for headless screenshots (they don't advance transitions) */
+  html.still *, html.still *:before, html.still *:after { transition:none !important; animation:none !important; }
+  html.still .chart .ln { stroke-dashoffset:0; }
+  @keyframes grow   { from { transform:scaleX(0); } }
+  @keyframes rise   { from { transform:scaleY(0); } }
+  @keyframes drawln { to { stroke-dashoffset:0; } }
+  @keyframes sweep  { from { stroke-dasharray:0 100; } }
+  @keyframes msgIn  { from { opacity:0; transform:translateY(22px); } }
+  @keyframes fadeIn { from { opacity:0; } }
+  @keyframes chIn   { from { opacity:0; filter:blur(4px); } }
+  @keyframes blink  { 50% { opacity:0; } }
+  @keyframes draw   { to { stroke-dashoffset:-100; } }
+  /* ---- Pi 4 budget: no endless animations. Each plays a few cycles, then rests at its normal look. ---- */
+  /* weather icons move for 30 s when the weather changes (body.wxplay, set in terrain()), then hold still;
+     the board re-renders every 20 s, so a play count alone would restart forever */
+  body:not(.wxplay) .wx *, body:not(.wxplay) .rainz, body:not(.wxplay) #terrain .flake { animation:none !important; }
+  .rainz { stroke:#9AA6A1; }
+  .top { position:relative; overflow:hidden; }
+  .top > *:not(#terrain):not(#tfore):not(#island):not(.scn) { position:relative; z-index:3; }
+  .top > #clock:not(#terrain):not(#tfore):not(#island):not(.scn) { z-index:1; letter-spacing:-.035em; }   /* ids beat the z-index:3 rule above */
+  #terrain { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; z-index:0; }
+  /* hill layers (back, middle, front ridge) are their own SVGs so the music visualiser can move them on the
+     compositor: 'scale' carries the beat, 'translate' carries the swell on each new lyric line */
+  .top > .scn { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; z-index:0; pointer-events:none;
+    transform-origin:50% 100%; will-change:transform; }
+  @keyframes beatB { 0% { scale:1 1.045; } 30% { scale:1 1.012; } 100% { scale:1 1; } }
+  @keyframes beatM { 0% { scale:1 1.03; } 30% { scale:1 1.008; } 100% { scale:1 1; } }
+  @keyframes beatF { 0% { scale:1 1.014; } 40% { scale:1 1.003; } 100% { scale:1 1; } }
+  body.beat #scnB { animation:beatB var(--beat, 500ms) cubic-bezier(.15,.7,.3,1) infinite; animation-delay:var(--beatd, 0ms); }
+  body.beat #scnM { animation:beatM var(--beat, 500ms) cubic-bezier(.15,.7,.3,1) infinite; animation-delay:calc(var(--beatd, 0ms) - 40ms); }
+  body.beat #scnF { animation:beatF var(--beat, 500ms) cubic-bezier(.15,.7,.3,1) infinite; animation-delay:calc(var(--beatd, 0ms) - 80ms); }
+  /* instrumental stretches: the beat carries the scene on its own, a little stronger */
+  body.beat.lgap #scnB { animation-name:beatBg; } @keyframes beatBg { 0% { scale:1 1.07; } 30% { scale:1 1.02; } 100% { scale:1 1; } }
+  body.beat.lgap #scnM { animation-name:beatMg; } @keyframes beatMg { 0% { scale:1 1.045; } 30% { scale:1 1.012; } 100% { scale:1 1; } }
+  /* a nearer hill drawn OVER the clock, so the time sits a little behind the landscape */
+  .top > #tfore { position:absolute; left:0; top:0; width:100%; height:100%; margin:0; z-index:2; pointer-events:none; }
+  .ll.gap.on span, li.soon .when { animation-iteration-count:4 !important; }
+  /* cursors and "thinking" dots only move while their panel is open (the caret alone cost ~1.5 cores) */
+  body:not(.chat) .caret, #hx:not(.on) .cur, #hx:not(.on) .think i { animation:none !important; }
+  /* wind-down shifts the colours a hair every second; a 60 s transition restarted each time repainted 4K nonstop */
+  body, .top, .bot, .foot { transition:none !important; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="date" style="position:relative"><span class="hdot" id="hdot"></span><span id="date">&nbsp;</span></div>
+  <div class="meta"><span id="updated"></span><span class="power" id="power"></span></div>
+  <div class="clock" id="clock">&nbsp;</div>
+  <div id="tslot"></div><div id="island" aria-live="polite"><div class="isl-in" id="islIn"></div></div><svg id="terrain" viewBox="0 0 840 170" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The rest of the day"><g id="tg"></g>
+    <g id="nowg"><line id="nowl" x1="0" x2="0" y1="20" y2="150" stroke="#4D7A57" stroke-width="1.6" stroke-dasharray="2 5"/>
+      <text id="nowt" x="6" y="30" fill="#4D7A57" style="font:italic 16px 'EB Garamond',Georgia,serif">now</text></g><g id="tfront"></g></svg><svg class="scn" id="scnB" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><svg class="scn" id="scnM" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><svg class="scn" id="scnF" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><svg id="tfore" aria-hidden="true"></svg>
+  <h1 id="headline">&nbsp;</h1>
+  <div class="acts" id="acts"></div>
+</div>
+<div class="bot">
+  <section class="focus"><h2>Right now</h2><div id="focus"></div>
+  <div id="hx"><div class="hx-head"><i class="hx-dot"></i><span class="hx-title">Hermes</span><span class="hx-src" id="hxs">working</span><span class="hx-time" id="hxt"></span></div>
+    <div class="hx-body"><div class="hx-lines" id="hxl"></div><img class="hx-shot" id="hxi" alt=""></div></div></section>
+  <section class="list"><h2>Coming up</h2><div id="due"></div><div id="gradesWrap"></div><div id="countWrap"></div></section>
+  <section class="foryou"><h2>For you</h2><div id="personal"></div><div id="goalsWrap" class="goals"></div>
+    <div id="lyr"><div class="lcol" id="lcol"></div></div></section>
+</div>
+<div class="foot" id="foot"></div>
+<canvas id="snap" width="640" height="360"></canvas>
+<div id="chat" aria-live="polite">
+  <div class="chat-head"><span>Hermes</span><span class="kb" id="kb"></span></div>
+  <div class="log" id="log"></div>
+  <div><div class="draft" id="draft"></div><div class="hint">Enter to send · Esc to close</div></div>
+</div>
+<script>
+// The board is laid out for a 1536 CSS px wide canvas and zoomed to fill the screen, so it looks
+// the same at 3840x2160 (2.5x) and 2560x1440 (1.67x).
+if (/[?&]still/.test(location.search)) document.documentElement.classList.add('still');
+function fitZoom() { if (window.innerWidth > 0) document.documentElement.style.zoom = (window.innerWidth / 1536).toFixed(4); }
+fitZoom(); addEventListener('resize', fitZoom);
+let data = {}, state = {};
+// preview: board.html#at=2026-10-26T16:40 pretends it is that time
+const AT = /at=([^&]+)/.exec(location.hash);
+const clock = () => AT ? new Date(decodeURIComponent(AT[1])) : new Date();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const at = s => { const d = new Date(s); return isNaN(d) ? null : d; };
+const hm = d => String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+function when(d, now) {
+  if (sameDay(d, now)) return hm(d);
+  const t = new Date(now); t.setDate(now.getDate() + 1);
+  return (sameDay(d, t) ? 'Tmrw ' : d.toLocaleDateString('en-US', {weekday:'short'}) + ' ') + hm(d);
+}
+function left(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 60) return m + ' min';
+  if (m < 48 * 60) return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2,'0') + 'm';
+  return Math.round(m / 1440) + ' days';
+}
+// "HH:MM" today, or a full ISO time
+function toDate(s, now) {
+  if (/^\d{1,2}:\d{2}$/.test(s)) { const [h, m] = s.split(':').map(Number); const d = new Date(now); d.setHours(h, m, 0, 0); return d; }
+  return at(s);
+}
+const rows = (items, fn, empty) => items.length ? '<ol>' + items.map(fn).join('') + '</ol>' : '<div class="quiet">' + empty + '</div>';
+
+// ---- terrain: the rest of the day, hand-sketched, with NOW ---------------------
+let tRange = {from: 15, to: 22}, redraw = false, nowX = null, wxPlayed = null, wxPlayTimer = 0;
+// NOW glides: placed every second, and the 1 s linear transition fills the gap between
+function tickNow(jump) {
+  const now = clock(), h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+  const x = 20 + 800 * (h - tRange.from) / (tRange.to - tRange.from), g = $('nowg');
+  if (!g) return;
+  if (!jump && nowX !== null && Math.abs(x - nowX) < 0.5) return;   // nothing visible to move
+  g.style.display = x >= 20 && x <= 820 ? '' : 'none';
+  if (jump || nowX === null || Math.abs(x - nowX) > 20) g.style.transition = 'none';
+  g.setAttribute('transform', '');
+  g.style.transform = `translateX(${x.toFixed(2)}px)`;
+  const r = x > 700, t = $('nowt');
+  t.setAttribute('x', r ? -6 : 6); t.setAttribute('text-anchor', r ? 'end' : 'start');
+  if (g.style.transition === 'none') { g.getBoundingClientRect(); g.style.transition = ''; }
+  nowX = x;
+}
+setInterval(() => tickNow(false), 1000);
+// The scene above the blocks is a painted landscape in the morning brief's style: soft layered hills
+// and flat clouds. It reads three things at a glance:
+//   time of day -> sky wash, sun or moon, hill tones (dawn / day / dusk / night)
+//   weather     -> how many clouds, how grey, rain / snow / fog / storm
+//   stress      -> how tall and steep the hills are; the front ridge rises over each busy block
+// Preview: board-new.html#at=2026-12-01T19:30&wx=61&stress=.9
+const STRESSQ = /stress=([\d.]+)/.exec(location.hash);
+const SCENE = {
+  day:   {sky:['#EEF3EF', '#F8F8F4'], back:'#E2E8E1', mid:'#D1DCD2', front:'#BFD0C2', deep:'#9EB8A4', cloud:'#ECEEEB', sun:'#F2DC98', glow:'#F7EED0'},
+  dawn:  {sky:['#F5E3D6', '#F8F6F0'], back:'#E6E3DA', mid:'#D6DCCF', front:'#C2D0C0', deep:'#A3B9A2', cloud:'#F1E8E2', sun:'#F2CD8C', glow:'#F8E7CB'},
+  dusk:  {sky:['#E9DCE3', '#F5E4D6'], back:'#DED9D6', mid:'#CAD3C9', front:'#B3C4B6', deep:'#93AB98', cloud:'#EEDFDA', sun:'#EDB47E', glow:'#F5DCC4'},
+  night: {sky:['#D9DDE6', '#ECEEF1'], back:'#C5CBD0', mid:'#AAB6B4', front:'#8FA197', deep:'#6F857A', cloud:'#C9CED8', sun:'#F4F1E6', glow:'#FFFFFF'},
+};
+function phaseOf(now, rise, set) {
+  const m = 60e3, t = +now, r = +rise, st = +set;     // numbers: Date + number would concatenate strings
+  if (NIGHT) return 'night';
+  if (t < r - 35 * m || t > st + 40 * m) return 'night';
+  if (t < r + 60 * m) return 'dawn';
+  if (t > st - 80 * m) return 'dusk';
+  return 'day';
+}
+// 0 = an easy day, 1 = a heavy one: busy hours left, things due within a day, overdue work, deadline flags
+function stressOf(now, blocks, marks) {
+  if (STRESSQ) return Math.min(1, +STRESSQ[1]);
+  const hrs = d => d.getHours() + d.getMinutes() / 60;
+  const busyH = blocks.filter(b => b.busy && b.b > now).reduce((t, b) => t + Math.max(0, hrs(b.b) - Math.max(hrs(b.a), hrs(now))), 0);
+  const due = (data.due || []).filter(x => !x.submitted).map(x => at(x.due)).filter(Boolean);
+  const soon = due.filter(d => d > now && d - now < 24 * 3600e3).length, late = due.filter(d => d <= now && now - d < 14 * 86400e3).length;
+  const flags = marks.filter(m => m.kind === 'flag').length;
+  return Math.max(0, Math.min(1, busyH / 5 * .45 + Math.min(soon, 4) * .1 + late * .2 + flags * .1));
+}
+let VB = {x: 0, y: 0, w: 840, h: 170};
+function fitScene() {
+  const top = document.querySelector('.top').getBoundingClientRect(), sl = $('tslot').getBoundingClientRect();
+  if (!sl.width) return;
+  const k = sl.width / 840;
+  VB = {x: (top.left - sl.left) / k, y: (top.top - sl.top) / k, w: top.width / k, h: top.height / k};
+  const vb = [VB.x, VB.y, VB.w, VB.h].map(v => v.toFixed(1)).join(' ');
+  for (const id of ['terrain', 'scnB', 'scnM', 'scnF']) $(id).setAttribute('viewBox', vb);
+}
+addEventListener('resize', () => { fitScene(); });
+const ridge = (f, step = 6) => {
+  const x0 = Math.floor(VB.x / step) * step, x1 = VB.x + VB.w + step, y1 = VB.y + VB.h + 2;
+  let d = `M${x0},${y1.toFixed(1)} L${x0},${f(x0).toFixed(1)}`;
+  for (let x = x0 + step; x <= x1; x += step) d += ` L${x},${f(x).toFixed(1)}`;
+  return d + ` L${x1},${y1.toFixed(1)} Z`;
+};
+// flat clouds, each two or three overlapping ellipses (positions fixed, so a re-render never jumps)
+// ---- a new landscape every day: one seed per date drives hill phases/frequencies and cloud spots.
+// Preview another day's shape with #seed=123.
+const SEEDQ = /seed=(\d+)/.exec(location.hash);
+let LAND = null, landKey = null;
+function landFor(now) {
+  const key = SEEDQ ? 'q' + SEEDQ[1] : now.toDateString();
+  if (key === landKey) return LAND;
+  let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  let a = h >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const R2 = (lo, hi) => lo + (hi - lo) * r();
+  LAND = {
+    back: [R2(110, 220), R2(0, 6.3), R2(50, 90), R2(0, 6.3), R2(.4, 1.8)],
+    mid:  [R2(85, 170), R2(0, 6.3), R2(38, 70), R2(0, 6.3), R2(.4, 1.7)],
+    peakB: [R2(-650, 820), R2(110, 280), R2(10, 30)],             // [centre x, half-width, height]
+    peakM: [R2(-650, 820), R2(90, 220), R2(6, 20)],
+    front:[R2(70, 120), R2(0, 6.3)],
+    near: [R2(120, 200), R2(0, 6.3), R2(40, 70), R2(0, 6.3), R2(3, 7), R2(-10, 55)],
+    // the near hill's own landmark past the clock: [position 0..1 across the free stretch, half-width, height (+ up / - down)]
+    nearPeak: [R2(0, 1), R2(90, 240), R2(-18, 40) ],
+    nearCover: R2(.06, .1),                                       // how much of the digits it hides (toned down 12/1)
+    clouds: [...Array(12)].map(() => [R2(-700, 900), R2(6, 70), R2(.65, 1.2)]),
+  };
+  landKey = key;
+  return LAND;
+}
+const CLOUDS = [[150, 34, 1.05], [-430, 22, 1.1], [520, 42, 1.2], [-180, 46, .9], [700, 26, .8], [-620, 50, .8], [330, 20, .7], [-330, 8, .7], [60, 52, .65], [440, 62, .9], [-520, 70, .75], [860, 50, .9]];
+function cloudSVG(x, y, k, fill, op) {
+  return `<g class="cl" opacity="${op}"><ellipse cx="${x}" cy="${y}" rx="${(110 * k).toFixed(0)}" ry="${(11 * k).toFixed(1)}" fill="${fill}"/>` +
+         `<ellipse cx="${(x + 70 * k).toFixed(0)}" cy="${(y + 7 * k).toFixed(1)}" rx="${(90 * k).toFixed(0)}" ry="${(10 * k).toFixed(1)}" fill="${fill}"/>` +
+         `<ellipse cx="${(x - 50 * k).toFixed(0)}" cy="${(y + 9 * k).toFixed(1)}" rx="${(70 * k).toFixed(0)}" ry="${(8 * k).toFixed(1)}" fill="${fill}"/></g>`;
+}
+// The near hill, iOS lock-screen style: one crisp, solid foreground ridge that hides the bottom
+// of the clock digits. A faint shadow along the crest lands on the digits, which sells the layering.
+// The ground stays solid behind the headline and only melts into the paper at the band's bottom edge.
+function foreHill(P, grey, greyTo, st, phase) {
+  const top = document.querySelector('.top').getBoundingClientRect(), c = $('clock').getBoundingClientRect();
+  const z = parseFloat(document.documentElement.style.zoom) || 1;
+  const W = top.width / z, H = top.height / z, cl = (c.left - top.left) / z, ct = (c.top - top.top) / z, ch = c.height / z;
+  // where the digits really are: baseline and cap height from the font's metrics, not the line box
+  const cs = getComputedStyle($('clock')), fpx = parseFloat(cs.fontSize);
+  const cv = foreHill.cv || (foreHill.cv = document.createElement('canvas').getContext('2d'));
+  cv.font = `${cs.fontWeight} ${fpx}px ${cs.fontFamily}`;
+  const m = cv.measureText('0123456789');
+  const lead = (ch - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2;
+  const base = ct + lead + m.fontBoundingBoxAscent, cap = m.actualBoundingBoxAscent;
+  const crest = base + 14;                                       // depth overlap removed 12/1 (Arthur: 'still ugly'); the hill sits just under the digits                                 // the bottom sixth of the digits sits behind the hill
+  const clockR = cl + Math.min(c.width / z, 520);
+  const y = x => {
+    const u = Math.min(1, Math.max(0, (x - clockR) / 300)), [n1, n2, n3, n4, amp5, drop] = LAND.near;
+    // over the clock it stays nearly level (same slice hidden every day); past the clock it is free to
+    // swell or dip, with one landmark rise of its own, and rolls on to the right edge
+    const free = Math.min(1, Math.max(0, (x - clockR + 60) / 160));
+    const [pc, pw, ph] = LAND.nearPeak, px = clockR + 120 + pc * Math.max(200, W - clockR - 240), pu = (x - px) / pw;
+    const lift = Math.abs(pu) < 1 ? ph * (1 + Math.cos(Math.PI * pu)) / 2 : 0;
+    return crest + (2 + amp5 * free) * Math.sin(x / n1 + n2) + 2 * Math.sin(x / n3 + n4)
+           + drop * u * u * (3 - 2 * u) - lift * free + 4 * u * Math.sin(x / 90 + n2);
+  };
+  let rim = `M-3,${y(-3).toFixed(1)}`;
+  for (let x = 0; x <= W + 3; x += 3) rim += ` L${x},${Math.min(H + 2, y(x)).toFixed(1)}`;
+  const d = `M-3,${H + 2} L` + rim.slice(1) + ` L${W + 3},${H + 2} Z`;
+  const col = mix(mix(P.mid, P.front, .35 + st * .4), greyTo, grey * .4);
+  const sh = phase === 'night' ? .22 : .16;
+  $('tfore').setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`);
+  $('tfore').innerHTML = `<defs>` +
+    `<linearGradient id="fg" gradientUnits="userSpaceOnUse" x1="0" y1="${(crest - 12).toFixed(1)}" x2="0" y2="${H.toFixed(1)}">` +
+    `<stop offset="0" stop-color="${mix(col, '#FFFFFF', .08)}"/><stop offset=".5" stop-color="${col}"/>` +
+    `<stop offset=".8" stop-color="${mix(col, '#F8F8F4', .5)}"/><stop offset="1" stop-color="#FBFBF8"/></linearGradient>` +
+    `<filter id="fgs" x="-5%" y="-40%" width="110%" height="180%"><feDropShadow dx="0" dy="-2" stdDeviation="5" flood-color="#1E2A22" flood-opacity="${sh}"/></filter>` +
+    `</defs><path d="${d}" fill="url(#fg)" filter="url(#fgs)"/>` +
+    // a hairline of light along the crest, like a rim on the subject's edge
+    `<path d="${rim}" fill="none" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="1"/>`;
+  const root = document.documentElement.style;
+  root.setProperty('--clock1', mix(P.deep, '#25292D', .25));
+  root.setProperty('--clock2', '#25292D');
+}
+function terrain(now) {
+  fitScene();
+  const t = data.terrain || {}, from = +t.from || 15, to = +t.to || 22;
+  const X = h => 20 + 800 * (h - from) / (to - from);
+  const hours = d => d.getHours() + d.getMinutes() / 60;
+  const blocks = (t.blocks || []).map(b => ({...b, a: toDate(b.from, now), b: toDate(b.to, now)})).filter(b => b.a && b.b);
+  const marks = (t.marks || []).map(m => ({...m, d: toDate(m.at, now)})).filter(m => m.d && sameDay(m.d, now));
+  tRange = {from, to};
+  const w = state.weather || {}, rise = toDate(w.sunrise || '06:30', now), set = toDate(w.sunset || '18:00', now);
+  const phase = phaseOf(now, rise, set), P = SCENE[phase], kind = wxKind(w.code);
+  const st = stressOf(now, blocks, marks);
+  const wet = ['drizzle', 'rain', 'heavy', 'storm', 'snow'].includes(kind);
+  const grey = kind === 'storm' ? .45 : kind === 'heavy' ? .32 : wet ? .2 : kind === 'cloudy' ? .1 : kind === 'fog' ? .08 : 0;
+  const greyTo = phase === 'night' ? '#8E96A3' : '#9AA19E';
+  let svg = `<defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(P.sky[0], greyTo, grey)}" stop-opacity="0"/>` +
+            `<stop offset=".38" stop-color="${mix(P.sky[0], greyTo, grey)}"/>` +
+            `<stop offset="1" stop-color="${P.sky[1]}"/></linearGradient>` +
+            `<linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".07" stop-color="#fff"/>` +
+            `<stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+
+            `<radialGradient id="glow"><stop offset="0" stop-color="${P.glow}"/><stop offset="1" stop-color="${P.glow}" stop-opacity="0"/></radialGradient></defs>`;
+  svg += `<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="url(#skyg)" opacity=".9"/>`;
+  // sun along its real arc across the day's timeline; the moon sits high when it is dark
+  const sunUp = now >= rise && now <= set, cloudy = ['cloudy', 'fog', 'rain', 'heavy', 'storm', 'snow', 'drizzle'].includes(kind);
+  if (phase === 'night') {
+    if (!cloudy || kind === 'fog') {
+      svg += [[90, 22], [210, 40], [300, 14], [610, 30], [760, 18], [470, 26], [680, 52]].map(([x, y], i) =>
+        `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.1 : 1.5}" fill="#7E8899" opacity="${i % 2 ? .45 : .7}"/>`).join('');
+    }
+    svg += `<circle cx="720" cy="40" r="34" fill="url(#glow)" opacity=".5"/>` + `<g opacity="${cloudy ? .45 : 1}">${moon(now, 720, 40, 11).replace(/#2E2C27/g, '#8A93A3').replace('stroke-width=\"1.8\"', 'stroke-width=\"1.2\"')}</g>`;
+  } else if (sunUp) {
+    const f = (hours(now) - hours(rise)) / Math.max(.1, hours(set) - hours(rise));
+    const sx = Math.min(800, Math.max(40, X(hours(now)))), sy = 118 - 92 * Math.sin(Math.PI * Math.min(1, Math.max(0, f)));
+    const op = kind === 'clear' ? 1 : kind === 'partly' ? .85 : cloudy ? .35 : .7;
+    svg += `<g opacity="${op}"><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="46" fill="url(#glow)"/>` +
+           `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="15" fill="${P.sun}"/></g>`;
+  }
+  // clouds: how many and how grey follows the weather
+  const nCl = {clear: 2, partly: 5, cloudy: 9, fog: 3, drizzle: 7, rain: 9, heavy: 12, snow: 9, storm: 12}[kind] ?? 3;
+  const cfill = mix(P.cloud, phase === 'night' ? '#9AA2AF' : '#A9AFAC', grey * 1.4);
+  const L = landFor(now);
+  svg += `<g class="clouds${wet ? ' wet' : ''}">` + L.clouds.slice(0, nCl).map(([x, y, k], i) =>
+    cloudSVG(x, y, k * (kind === 'clear' ? .7 : 1), cfill, kind === 'clear' ? .55 : .92 - i * .04)).join('') + '</g>';
+  // hills: back and middle swell with stress; the front ridge rises over each busy block
+  const amp = .35 + .65 * st;
+  const [b1, b2, b3, b4, bk] = L.back, [m1, m2, m3, m4, mk] = L.mid;
+  const peak = ([c, w, h], x) => { const u = (x - c) / w; return Math.abs(u) < 1 ? h * (1 + Math.cos(Math.PI * u)) / 2 : 0; };
+  const back = x => 92 - amp * (14 + 10 * bk * Math.sin(x / b1 + b2) + 9 * Math.sin(x / b3 + b4) * st) - peak(L.peakB, x);
+  const mid = x => 116 - amp * (10 + 8 * mk * Math.sin(x / m1 + m2) + 7 * Math.sin(x / m3 + m4) * st) - peak(L.peakM, x);
+  const busy = blocks.filter(b => b.busy).map(b => [Math.max(0, X(hours(b.a))), Math.min(840, X(hours(b.b)))]).filter(([a, b]) => b - a > 8);
+  const front = x => {
+    let y = 136 - 3 * Math.sin(x / L.front[0] + L.front[1]) + (x < 0 ? Math.min(14, -x / 40) : 0);
+    for (const [a, b] of busy) {
+      const m = (a + b) / 2, half = Math.max(30, (b - a) / 2 + 26), u = (x - m) / half;
+      if (Math.abs(u) < 1) y -= (20 + 30 * st) * (1 + Math.cos(Math.PI * u)) / 2;
+    }
+    return y;
+  };
+  const paper = '#F8F8F4', yb = (VB.y + VB.h).toFixed(1);
+  const melt = (id, col, y0, keep) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${yb}">` +
+    `<stop offset="0" stop-color="${col}"/><stop offset=".55" stop-color="${mix(col, paper, 1 - keep)}"/><stop offset="1" stop-color="${paper}"/></linearGradient>`;
+  const cBack = mix(P.back, greyTo, grey * .5), cMid = mix(P.mid, greyTo, grey * .5);
+  const cFront = mix(mix(P.front, P.deep, st * .8), greyTo, grey * .4);
+  svg += `<defs>${melt('mb', cBack, 70, .55)}${melt('mm', cMid, 96, .45)}${melt('mf', cFront, 100, .35)}</defs>`;
+  const iB = svg.length;
+  svg += `<path d="${ridge(back)}" fill="url(#mb)"/>`;
+  // sunset: a small label resting on the back hills
+  const sx = X(hours(set));
+  const nowx = X(hours(now));
+  if (phase !== 'night' && sx > 60 && sx < 780 && Math.abs(sx - nowx) > 70)
+    svg += `<text x="${sx.toFixed(1)}" y="${(back(sx) - 6).toFixed(1)}" text-anchor="middle" fill="${phase === 'night' ? '#C9CED3' : '#6F7A72'}" style="font:italic 14px ${"'EB Garamond',Georgia,serif"}">sunset ${hm(set)}</text>`;
+  const iM = svg.length;
+  svg += `<path d="${ridge(mid)}" fill="url(#mm)"/>`;
+  if (kind === 'fog') svg += `<filter id="fogb" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="7"/></filter>` +
+    [[78, .55], [100, .75], [122, .85]].map(([y, o], i) => `<ellipse cx="${(VB.x + VB.w * (.35 + i * .15)).toFixed(0)}" cy="${y}" rx="${(VB.w * .55).toFixed(0)}" ry="${9 + i * 2}" fill="#F6F7F4" opacity="${o}" filter="url(#fogb)"/>`).join('');
+  $('tg').innerHTML = svg.slice(0, iB); $('scnB').innerHTML = svg.slice(iB, iM); $('scnM').innerHTML = svg.slice(iM);
+  // rain over the hours where it is likely, and falling weather now
+  let fx = '';
+  for (const hh of w.rain_hours || []) {
+    const h = +hh.slice(0, 2), x1 = Math.max(24, X(h)), x2 = Math.min(816, X(h + 1));
+    for (let rx = x1 + 6; rx < x2 - 4; rx += 13)
+      fx += `<path class="rainz" style="animation-delay:${(-(rx % 13) / 10).toFixed(2)}s" d="M${rx.toFixed(1)},${58 + (rx % 3) * 6} l-4,11"/>`;
+  }
+  if (['drizzle', 'rain', 'heavy', 'storm'].includes(kind)) {
+    const gap = kind === 'drizzle' ? 34 : kind === 'heavy' || kind === 'storm' ? 14 : 22;
+    for (let rx = Math.ceil(VB.x / gap) * gap; rx < VB.x + VB.w; rx += gap) fx += `<path class="rainz" style="animation-delay:${(-(rx % 17) / 10).toFixed(2)}s" d="M${rx},${54 + (rx * 7 % 23)} l-4,11"/>`;
+  }
+  if (kind === 'snow') for (let rx = Math.ceil(VB.x / 26) * 26; rx < VB.x + VB.w; rx += 26) fx += `<circle class="flake" cx="${rx}" cy="${(VB.y + 40 + Math.abs(rx * 13) % (VB.h * .55)).toFixed(1)}" r="2.6" fill="#B9C4CF" opacity=".85"/>`;
+  if (kind === 'storm') fx += `<path class="bolt" transform="translate(470,24) scale(2.2)" d="M10,0 L0,20 L8,20 L2,36 L18,14 L10,14 L16,0 Z" fill="#E2BE5E"/>`;
+  // the front ridge: today's load. Deadlines are flags planted on it.
+  fx += `<path class="tline${redraw ? ' draw' : ''}" d="${ridge(front, 4)}" fill="url(#mf)"/>`;
+  // deadline marks are not drawn (Arthur did not like the flag); they still count toward stress
+  $('scnF').innerHTML = fx;
+  foreHill(P, grey, greyTo, st, phase);
+  const nl = $('nowl'), nt = $('nowt'), nc = '#4D7A57';
+  if (nl) { nl.setAttribute('stroke', nc); nt.setAttribute('fill', nc); }
+  // the blocks below take the width of their own stretch of time
+  let cur = from, html = '';
+  for (const b of blocks.slice(0, 3)) {
+    const a = Math.max(from, hours(b.a)), e = Math.min(to, hours(b.b) <= hours(b.a) ? to : hours(b.b));
+    if (a - cur > .05) html += `<div style="flex:${(a - cur).toFixed(2)} 1 0"></div>`;   // empty stretch of time
+    html += `<div class="act" style="flex:${Math.max(.6, e - a).toFixed(2)} 1 0"><b>${esc(b.label)}</b><p>${esc(b.text)}</p></div>`;
+    cur = Math.max(cur, e);
+  }
+  if (to - cur > .05) html += `<div style="flex:${(to - cur).toFixed(2)} 1 0"></div>`;
+  $('acts').innerHTML = html;
+  const wxKey = [w.code, phase].join('|');
+  if (wxKey !== wxPlayed) {                       // new weather: let rain / snow move for a while
+    wxPlayed = wxKey; document.body.classList.add('wxplay');
+    clearTimeout(wxPlayTimer); wxPlayTimer = setTimeout(() => document.body.classList.remove('wxplay'), 30000);
+  }
+  tickNow(true);
+}
+
+
+// ---- weather icons: one line drawing per kind of weather, in a 60 x 60 box -----------------
+const WXQ = /wx=(\d+)/.exec(location.hash), NIGHT = /night/.test(location.hash);
+function wxKind(code) {
+  if (WXQ) code = +WXQ[1];
+  if (code == null) return 'clear';
+  if (code === 0) return 'clear';
+  if (code <= 2) return 'partly';
+  if (code === 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 51 && code <= 57) return 'drizzle';
+  if (code === 65 || code === 82 || code === 67) return 'heavy';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'cloudy';
+}
+const STARS = '<g class="stars">' + [[54, 8, 4], [62, 34, 2.6], [4, 52, 3]].map(([x, y, k]) =>
+  `<path d="M${x},${y - k} Q${x},${y} ${x + k},${y} Q${x},${y} ${x},${y + k} Q${x},${y} ${x - k},${y} Q${x},${y} ${x},${y - k}Z"/>`).join('') + '</g>';
+const CLOUD = (dx, dy, k = 1) => `<path class="cloud" transform="translate(${dx},${dy}) scale(${k})" d="M12,44 C4,44 3,33 11,31 C10,22 21,17 27,23 C31,14 46,15 47,27 C55,27 57,40 49,44 Z"/>`;
+// the sun: a clay disk with twelve rays, long and short in turn
+function sun(cx, cy, r) {
+  const rays = [...Array(12)].map((_, i) => {
+    const a = i * Math.PI / 6, c = Math.cos(a), s = Math.sin(a), L = i % 2 ? 6 : 11;
+    return `M${(cx + c * (r + 4)).toFixed(1)},${(cy + s * (r + 4)).toFixed(1)} L${(cx + c * (r + 4 + L)).toFixed(1)},${(cy + s * (r + 4 + L)).toFixed(1)}`;
+  }).join(' ');
+  return `<circle class="sun" cx="${cx}" cy="${cy}" r="${r}"/><path class="rays" d="${rays}"/>`;
+}
+function wxIcon(code, day, now) {
+  const kind = wxKind(code), lights = (cx, cy, r) => day ? sun(cx, cy, r) : moon(now, cx, cy, r + 2);
+  const drops = (n, len) => '<g>' + [...Array(n)].map((_, i) => {
+    const x = 18 + i * (26 / Math.max(1, n - 1));
+    return `<path class="drop" d="M${x.toFixed(1)},48 l-3,${len}"/>`;
+  }).join('') + '</g>';
+  switch (kind) {
+    case 'clear':   return lights(30, 30, 12) + (day ? '' : STARS);
+    case 'partly':  return lights(22, 22, 9) + `<g class="float">${CLOUD(8, 6, .85)}</g>`;
+    case 'cloudy':  return `<g class="float">${CLOUD(-4, -6, .7)}${CLOUD(6, 2, .95)}</g>`;
+    case 'fog':     return '<g>' + [22, 32, 42].map((y, i) => `<path class="fogl" d="M${10 + i * 3},${y} q10,-4 20,0 t20,0"/>`).join('') + '</g>';
+    case 'drizzle': return CLOUD(4, -6) + drops(3, 5);
+    case 'rain':    return CLOUD(4, -6) + drops(4, 9);
+    case 'heavy':   return CLOUD(4, -6) + drops(6, 12);
+    case 'snow':    return CLOUD(4, -6) + '<g>' + [[18, 52], [30, 56], [42, 51]].map(([x, y]) => `<circle class="flake" cx="${x}" cy="${y}" r="2.4"/>`).join('') + '</g>';
+    case 'storm':   return CLOUD(4, -6) + drops(3, 8) + '<path class="bolt" d="M31,40 L24,53 L30,53 L26,63 L37,48 L31,48 L35,40 Z"/>';
+  }
+}
+
+// ---- Spotify line: track, bouncing bars, and a progress hairline ------------------
+let progEnd = 0;
+function renderMusic() {
+  const m = state.music, el = $('updated'), now = clock(), up = at(data.updated);
+  if (!(m && m.playing)) {
+    const stale = up && (now - up) > 6 * 3600e3;
+    el.dataset.key = ''; el.className = ''; progEnd = 0;
+    el.textContent = data.sample ? 'Sample data · waiting for Hermes' : stale ? 'Hermes · last update ' + when(up, now) + ' · stale' : '';
+    return;
+  }
+  el.dataset.key = ''; el.className = ''; el.textContent = ''; progEnd = 0;   // music now lives in the island
+  return;
+  const key = m.track + '|' + m.artist + '|' + (m.art || '');
+  if (el.dataset.key !== key) {                   // rebuild only on a new track (or its cover arriving)
+    el.dataset.key = key; el.className = 'music' + (m.art ? ' art' : ''); progEnd = 0;
+    el.innerHTML = (m.art ? `<img class="cover" src="${esc(m.art)}" alt="">` : '') + '<svg viewBox="0 0 14 12">' + [0, 4, 8, 12].map(x => `<rect class="eq" x="${x}" y="0" width="2.2" height="12" rx="1.1"/>`).join('') + '</svg>' +
+      '<b>' + esc(m.track) + '</b>' + (m.artist ? ' · ' + esc(m.artist) : '') + '<span class="mprog"><i></i></span>';
+  }
+  if (!m.duration || m.progress == null) return;
+  // where the song is now, and when it ends; restart the fill only if it has drifted
+  const pos = m.progress + (Date.now() / 1000 - m.t) * 1000, end = Date.now() + (m.duration - pos);
+  if (Math.abs(end - progEnd) < 1500) return;
+  progEnd = end;
+  const bar = el.querySelector('.mprog i');
+  bar.style.transition = 'none';
+  bar.style.transform = `scaleX(${Math.min(1, Math.max(0, pos / m.duration)).toFixed(4)})`;
+  bar.getBoundingClientRect();                    // commit the start before animating to the end
+  bar.style.transition = `transform ${Math.max(0, m.duration - pos)}ms linear`;
+  bar.style.transform = 'scaleX(1)';
+}
+
+// ---- the island ----------------------------------------------------------------------------------
+// Priority: AI alert (board.json "alert": {text, until?, level?}) > a deadline inside the next hour > music.
+// When music plays under something more important, it shrinks to a mini cover + bars on the right.
+// Preview: board.html#island=alert / due / music / alert+music
+const ISLQ = /island=([a-z+]+)/.exec(location.hash);
+let islKey = null, islEnd = 0;
+const EQ = cls => `<svg class="eqs${cls ? ' ' + cls : ''}" viewBox="0 0 14 12">` + [0, 4, 8, 12].map(x => `<rect x="${x}" y="0" width="2.2" height="12" rx="1.1"/>`).join('') + '</svg>';
+function islandState(now) {
+  let m = state.music && state.music.playing ? state.music : null;
+  let a = data.alert && data.alert.text ? data.alert : null;
+  if (a && a.until && at(a.until) && at(a.until) < now) a = null;
+  const soon = (data.due || []).filter(x => !x.submitted).map(x => ({...x, d: at(x.due)}))
+    .filter(x => x.d && x.d > now && x.d - now <= 60 * 60e3).sort((p, q) => p.d - q.d)[0] || null;
+  if (ISLQ) {
+    const q = ISLQ[1];
+    if (q.includes('music')) m = {track: 'Reptilia', artist: 'The Strokes', playing: true, duration: 221000, progress: 84000, t: Date.now() / 1000,
+                                  art: m && m.art || ''};
+    else if (!q.includes('live')) m = null;
+    a = q.includes('alert') ? {text: 'Physics lab is due at 08:00, not Friday', level: 'red'} : null;
+    return {m, a, soon: q.includes('due') ? {title: 'Calc FRQ', d: new Date(now.getTime() + 42 * 60e3)} : null};
+  }
+  return {m, a, soon};
+}
+function renderIsland() {
+  const now = clock(), {m, a, soon} = islandState(now), box = $('island'), inn = $('islIn');
+  const mini = m ? `<span class="mini">${m.art ? `<img src="${esc(m.art)}" alt="">` : ''}${EQ()}</span>` : '';
+  let key, html;
+  if (a) {
+    key = 'a|' + a.text + '|' + !!m;
+    html = `<span class="dot${a.level === 'red' ? ' red' : ''}"></span><span class="alert">${esc(a.text)}</span>` + mini;
+  } else if (soon) {
+    const left = Math.max(0, Math.round((soon.d - now) / 60e3)), frac = Math.min(1, left / 60), C = 2 * Math.PI * 11;
+    key = 'd|' + soon.title + '|' + left + '|' + !!m;
+    html = `<svg class="ring" viewBox="0 0 30 30"><circle class="bg" cx="15" cy="15" r="11"/><circle class="fg" cx="15" cy="15" r="11" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - frac)).toFixed(2)}"/></svg>` +
+           `<span class="alert">${esc(soon.title)}</span><span class="cd">${left < 1 ? 'now' : left + ' min'}</span>` + mini;
+  } else if (m) {
+    key = 'm|' + m.track + '|' + m.artist + '|' + (m.art || '');
+    html = (m.art ? `<img class="art" src="${esc(m.art)}" alt="">` : '<span class="art noart"></span>') +
+           `<span class="txt"><span class="t1">${esc(m.track)}</span><span class="t2">${esc(m.artist || '')}</span><span class="bar"><i></i></span></span>` + EQ();
+  } else key = '';
+  if (key !== islKey) {
+    islKey = key; islEnd = 0;
+    if (!key) { box.classList.remove('on'); box.style.width = '120px'; box.style.height = '30px'; }
+    else {
+      inn.innerHTML = html;
+      inn.style.animation = 'none'; inn.getBoundingClientRect(); inn.style.animation = '';
+      const z = parseFloat(document.documentElement.style.zoom) || 1;
+      const w = inn.offsetWidth, h = inn.offsetHeight;          // layout size: unaffected by the pill's scale while it opens
+      const sl = $('tslot').getBoundingClientRect(), top = document.querySelector('.top').getBoundingClientRect();
+      box.style.left = ((sl.left - top.left + sl.width / 2) / z).toFixed(1) + 'px';
+      box.style.width = w.toFixed(1) + 'px'; box.style.height = h.toFixed(1) + 'px';
+      box.style.borderRadius = Math.min(h / 2, 34).toFixed(1) + 'px';
+      box.classList.add('on');
+    }
+  }
+  // the song's progress bar fills on its own between Spotify updates
+  const bar = key.startsWith('m|') && inn.querySelector('.bar i');
+  if (bar && m.duration && m.progress != null) {
+    const pos = m.progress + (Date.now() / 1000 - m.t) * 1000, end = Date.now() + (m.duration - pos);
+    if (Math.abs(end - islEnd) > 1500) {
+      islEnd = end;
+      bar.style.transition = 'none'; bar.style.transform = `scaleX(${Math.min(1, Math.max(0, pos / m.duration)).toFixed(4)})`;
+      bar.getBoundingClientRect();
+      bar.style.transition = `transform ${Math.max(0, m.duration - pos)}ms linear`; bar.style.transform = 'scaleX(1)';
+    }
+  }
+}
+setInterval(() => { try { renderIsland(); } catch (e) {} }, 1000);
+
+// ---- lyrics: synced lines from LRCLIB, stepped in time with the song --------------
+const LEAD = 250;                               // switch a quarter second early; it reads as on time
+// Timing is taken from Spotify only at the start of a song (at most twice in its first 10 s) and on
+// resume after a pause; after that the lines run on the TV's own clock.
+let lyrKey = '', lyrLines = [], lyrIdx = -2, anchor = null, wasPlaying = false;
+function songPos(m) { return m.progress + (Date.now() / 1000 - m.t) * 1000; }
+function renderLyrics() {
+  const L = state.lyrics, m = state.music;
+  const ok = m && m.playing && L && L.key === m.track + '|' + m.artist && L.lines.length;
+  document.body.classList.toggle('lyrics', !!ok);
+  const playing = !!(m && m.playing);
+  if (playing && m.progress != null) {
+    const resumed = !wasPlaying, early = anchor && anchor.n < 2 && songPos(m) < 10000;
+    if (!anchor || anchor.key !== m.track + '|' + m.artist || resumed || early)
+      anchor = {key: m.track + '|' + m.artist, pos: songPos(m), at: Date.now(),
+                n: anchor && anchor.key === m.track + '|' + m.artist && !resumed ? anchor.n + 1 : 1};
+  }
+  wasPlaying = playing;
+  if (!ok) { lyrKey = ''; return; }
+  if (L.key !== lyrKey) {                         // new song: lay out its lines once
+    lyrKey = L.key; lyrIdx = -2;
+    lyrLines = L.lines;
+    $('lcol').innerHTML = lyrLines.map(([, t]) => t
+      ? `<div class="ll">${esc(t)}</div>` : '<div class="ll gap"><span>•</span><span>•</span><span>•</span></div>').join('');
+    $('lcol').style.transition = 'none';
+    tickLyrics();
+    $('lcol').getBoundingClientRect();
+    $('lcol').style.transition = '';
+  }
+}
+function tickLyrics() {
+  const m = state.music;
+  if (!lyrKey || !m || !m.playing || !anchor || anchor.key !== lyrKey) return;
+  const pos = anchor.pos + (Date.now() - anchor.at) + LEAD;
+  let i = -1;
+  while (i + 1 < lyrLines.length && lyrLines[i + 1][0] <= pos) i++;
+  if (i === lyrIdx) return;
+  lyrIdx = i;
+  try { swell(i); } catch (e) {}
+  const els = $('lcol').children;
+  for (let k = 0; k < els.length; k++) els[k].className = 'll' + (lyrLines[k][1] ? '' : ' gap') + (k === i ? ' on' : k < i ? ' past' : k > Math.max(i, 0) + 1 ? ' far' : '');
+  const target = els[Math.max(0, i)];             // lines wrap, so follow the line's real position
+  $('lcol').style.transform = `translateY(${-(target ? target.offsetTop : 0)}px)`;   // before the first line, show it waiting
+}
+setInterval(tickLyrics, 100);
+
+// ---- music visualiser woven into the hills --------------------------------------------------------
+// Tempo: Deezer BPM (extras.py). Phase: singers start lines on the beat, so the circular mean of the
+// lyric start times modulo the beat period gives where beats fall (0 when there are no lyrics).
+// The hills pulse on every beat; each new sung line sends a swell through them; gaps groove harder.
+// Preview: board.html#viz=158 (fake tempo, no music needed)
+const VIZQ = /viz=([\d.]+)/.exec(location.hash);
+let vizKey = '', vizSync = 0;
+function beatPhase(lines, P) {
+  let x = 0, y = 0;
+  for (const [t, w] of lines || []) if (w) { const a = 2 * Math.PI * (t % P) / P; x += Math.cos(a); y += Math.sin(a); }
+  return x || y ? ((Math.atan2(y, x) / (2 * Math.PI) * P) + P) % P : 0;
+}
+function tickViz() {
+  const m = state.music, L = state.lyrics, root = document.documentElement.style;
+  const bpm = VIZQ ? +VIZQ[1] : m && m.playing && L && L.key === m.track + '|' + m.artist ? L.bpm : 0;
+  if (!bpm) { if (vizKey) { document.body.classList.remove('beat', 'lgap'); vizKey = ''; } return; }
+  const P = 60000 / bpm, pos = VIZQ ? Date.now() % 600000 : anchor && anchor.key === L.key ? anchor.pos + (Date.now() - anchor.at) : songPos(m);
+  const key = (L ? L.key : 'q') + '|' + bpm + '|' + (anchor ? anchor.at : 0);
+  // (re)align the CSS loop to the song: on a new song, a resume, and every 20 s against drift
+  if (key !== vizKey || Date.now() - vizSync > 20000) {
+    const ph = VIZQ ? 0 : beatPhase(L && L.lines, P), into = (((pos - ph) % P) + P) % P;
+    root.setProperty('--beat', P.toFixed(1) + 'ms');
+    root.setProperty('--beatd', (-into).toFixed(1) + 'ms');
+    document.body.classList.remove('beat'); void document.body.offsetWidth; document.body.classList.add('beat');
+    vizKey = key; vizSync = Date.now();
+  }
+}
+setInterval(tickViz, 250);
+// a swell rolls through the hills when a new line is sung
+let lastSwell = -1;
+function swell(i) {
+  return;   // beat only (Dec 1): the per-line swells and instrumental 'lgap' groove felt messy
+  if (i === lastSwell || i < 0) return;
+  lastSwell = i;
+  const sung = lyrLines[i] && lyrLines[i][1];
+  document.body.classList.toggle('lgap', !sung);
+  if (!sung) return;
+  [['scnB', 0, 7], ['scnM', 90, 5], ['scnF', 180, 2]].forEach(([id, delay, px]) =>
+    $(id).animate([{translate: '0 0'}, {translate: `0 ${-px}px`, offset: .35}, {translate: '0 0'}],
+                  {duration: 1400, delay, easing: 'cubic-bezier(.3,.6,.3,1)'}));
+}
+
+// ---- clock: digits that change roll up, ColorOS style ------------------------------
+let clockText = '';
+function setClock(now) {
+  const t = hm(now), el = $('clock');
+  if (t === clockText) return;
+  if (!clockText || el.children.length !== t.length) {
+    el.innerHTML = [...t].map(c => `<span class="dg"><span>${c}</span></span>`).join('');
+  } else {
+    [...t].forEach((c, i) => {
+      if (c === clockText[i]) return;
+      const box = el.children[i], old = box.firstElementChild, nu = document.createElement('span');
+      nu.textContent = c;
+      box.appendChild(nu);
+      const opts = {duration: 700, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') || 'ease-out'};
+      old.animate([{transform: 'none', opacity: 1}, {transform: 'translateY(-100%)', opacity: 0}], {...opts, fill: 'forwards'});
+      nu.animate([{transform: 'translateY(0)', opacity: 0}, {transform: 'translateY(-100%)', opacity: 1}], {...opts, fill: 'forwards'})
+         .onfinish = () => { old.remove(); nu.getAnimations().forEach(a => a.cancel()); };   // same frame: no flicker
+    });
+  }
+  clockText = t;
+}
+setInterval(() => setClock(clock()), 1000);
+// the near hill is placed from the clock font's metrics: redraw once the webfonts have loaded,
+// or the first paint measures the fallback font and hides half the digits until the next render
+document.fonts.ready.then(() => { islKey = null; try { render(); } catch (e) {} });
+document.fonts.addEventListener('loadingdone', () => { islKey = null; try { render(); } catch (e) {} });
+
+// ---- headline, and a short welcome when the phone gets home ------------------------
+let welcomeUntil = 0, lastHome;
+function setHeadline(t) {
+  const h = $('headline');
+  if (h.textContent === t) return;
+  h.classList.remove('swap'); h.getBoundingClientRect(); h.classList.add('swap');
+  h.textContent = t;
+}
+function checkHome() {
+  const home = state.home;
+  if (lastHome === false && home === true) {           // just walked in
+    welcomeUntil = Date.now() + 7000;
+    setHeadline('Welcome home.');
+    redraw = true; render(); redraw = false;
+    setTimeout(() => setHeadline(data.headline || '\u00a0'), 7000);
+  }
+  if (home != null) lastHome = home;
+}
+
+// ---- Hermes at work: board just updated, or an answer is on its way ---------------
+let boardChangedAt = 0;
+function tickDot() {
+  const busy = (state.chat && state.chat.waiting) || Date.now() - boardChangedAt < 8000;
+  $('hdot').classList.toggle('on', !!busy);
+}
+setInterval(tickDot, 1000);
+
+// ---- deadlines: live countdown from 3 h, seconds from 30 min -----------------------
+function tickDue() {
+  const now = clock();
+  for (const el of document.querySelectorAll('#due li[data-due]')) {
+    const ms = +el.dataset.due - now, w = el.querySelector('.when');
+    if (ms <= 0) { w.textContent = 'overdue'; el.className = 'urgent late'; continue; }
+    if (ms < 30 * 60e3) {
+      w.textContent = 'in ' + Math.floor(ms / 60e3) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+      el.classList.add('urgent', 'soon');
+    } else if (ms < 3 * 3600e3) {
+      w.textContent = 'in ' + left(ms); el.classList.add('urgent'); el.classList.remove('soon');
+    }
+  }
+}
+setInterval(tickDue, 1000);
+
+// ---- what changed since the last update ------------------------------------------
+const seen = {};
+function isFresh(list, key) {
+  const fresh = seen[list] && !seen[list].has(key);
+  (seen['next_' + list] = seen['next_' + list] || new Set()).add(key);
+  return fresh;
+}
+function commitSeen() {
+  for (const k of Object.keys(seen)) if (k.startsWith('next_')) { seen[k.slice(5)] = seen[k]; delete seen[k]; }
+}
+// a new score counts up to its value
+function rollNumbers(el) {
+  const text = el.textContent, nums = [...text.matchAll(/\d+(?:\.\d+)?/g)];
+  if (!nums.length) return;
+  const t0 = performance.now(), D = 900;
+  const step = t => {
+    const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    let out = '', last = 0;
+    for (const m of nums) {
+      const v = parseFloat(m[0]), dec = (m[0].split('.')[1] || '').length;
+      out += text.slice(last, m.index) + (v * e).toFixed(dec);
+      last = m.index + m[0].length;
+    }
+    el.textContent = out + text.slice(last);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ---- wind-down: the paper warms and softens over the last 30 minutes ----------------
+const mix = (a, b, t) => '#' + [0, 2, 4].map(i => Math.round(parseInt(a.substr(i + 1, 2), 16) * (1 - t) + parseInt(b.substr(i + 1, 2), 16) * t)
+                                         .toString(16).padStart(2, '0')).join('');
+function windDown(now) {
+  const p = state.power_next, r = document.documentElement.style;
+  const t0 = p && p.to === 'off' && p.why === 'night' ? at(p.at) : null;
+  const mins = t0 ? (t0 - now) / 60000 : Infinity;
+  if (mins > 30 || mins < 0) { ['--top', '--bot', '--ink', '--body'].forEach(v => r.removeProperty(v)); return null; }
+  const t = 1 - mins / 30;
+  r.setProperty('--top', mix('#F9F9F7', '#F1E9DA', t)); r.setProperty('--bot', mix('#FCFCFB', '#F4EDE0', t));
+  r.setProperty('--ink', mix('#2E2C27', '#5A554B', t)); r.setProperty('--body', mix('#6B6A63', '#8A8376', t));
+  return mins;
+}
+
+// ---- footer: portfolio, and the Pi's health when it needs attention ---------------
+function renderFoot() {
+  const k = state.market, h = state.health, parts = [];
+  if (h && (h.hot || h.throttled))               // a warning goes first so a long ticker can't push it off
+    parts.push(`<span class="warn">Pi ${h.temp.toFixed(0)}°C${h.throttled ? ' · slowing down' : ' · running hot'}</span>`);
+  // Blink: the most recent motion in the last 30 minutes, or a nudge when the login has lapsed
+  const bl = state.blink;
+  if (bl && bl.login) parts.push(`<span class="warn">Blink · sign in again</span>`);
+  else if (bl && bl.cameras) {
+    const now = clock(), hit = bl.cameras.filter(c => c.last).map(c => ({n: c.name, t: new Date(c.last)}))
+      .filter(c => !isNaN(c.t) && now - c.t < 30 * 60e3).sort((a, b) => b.t - a.t)[0];
+    if (hit) {
+      const m = Math.floor((now - hit.t) / 60e3);
+      parts.push(`<span><span class="lab">Motion</span> ${esc(hit.n)} <span class="${m < 2 ? 'warn' : 'sep'}">${m < 1 ? 'just now' : m + ' min ago'}</span></span>`);
+    }
+  }
+  const sign = v => (v > 0 ? '+' : '') + v.toFixed(2);
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  if (k && k.items && k.items.length) {
+    parts.push(`<span class="lab">Portfolio</span>`,
+      `<span><b>$${k.total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</b> <span class="${cls(k.change)}">${sign(k.change)} (${sign(k.pct)}%)</span>${k.open ? '' : ' <span class="sep">· closed</span>'}</span>`,
+      ...k.items.map(x => `<span>${esc(x.sym)} <b>${x.price.toFixed(2)}</b> <span class="${cls(x.pct)}">${sign(x.pct)}%</span></span>`));
+  }
+  const html = parts.join('');
+  if ($('foot').innerHTML === html) return;
+  const f = $('foot');
+  f.innerHTML = html;
+  while (f.scrollWidth > f.clientWidth + 1 && f.lastElementChild && f.children.length > 3) f.lastElementChild.remove();   // whole holdings only
+  fit();
+}
+
+// the moon outline with its shadowed part shaded, from the days since a known new moon
+function moon(now, cx, cy, r) {
+  const f = (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.530588853 + 29.530588853) % 29.530588853 / 29.530588853;
+  const k = Math.cos(2 * Math.PI * f), right = f < .5;            // waxing: lit on the right
+  const rx = Math.abs(k) * r, outer = right ? 1 : 0, inner = (k > 0) === right ? 0 : 1;
+  // the shadow is bounded by the unlit half of the rim and the same terminator curve
+  const shade = f < .03 || f > .97 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#2E2C27" opacity=".55"/>`
+    : Math.abs(f - .5) < .03 ? ''
+    : `<path d="M${cx},${cy - r} A${r},${r} 0 0 ${1 - outer} ${cx},${cy + r} A${rx.toFixed(1)},${r} 0 0 ${inner} ${cx},${cy - r}Z" fill="#2E2C27" opacity=".55"/>`;
+  const craters = [[-.35, -.3, .22], [.3, .1, .28], [-.15, .45, .15], [.2, -.5, .12]].map(([dx, dy, k]) =>
+    `<circle cx="${(cx + dx * r).toFixed(1)}" cy="${(cy + dy * r).toFixed(1)}" r="${(k * r).toFixed(1)}" fill="#2E2C27" stroke="none" opacity=".14"/>`).join('');
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#F1EBDD" stroke="none"/>` + craters + shade +
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2E2C27" stroke-width="1.8"/>`;
+}
+
+// ---- the TV's next power change, so nothing turns off by surprise --------------
+function power(now) {
+  const p = state.power_next, el = $('power');
+  document.body.classList.remove('wind');
+  if (!p || p.to !== 'off') { el.textContent = ''; el.className = 'power'; return; }
+  const t = at(p.at); if (!t) return;
+  const mins = (t - now) / 60000;
+  let txt = 'TV off at ' + hm(t);
+  if (p.source === 'hermes') txt = 'Hermes · TV off at ' + hm(t) + (p.why ? ' · ' + p.why : '');
+  else if (p.source === 'panel') txt = 'TV off at ' + hm(t) + ' (from the panel)';
+  if (mins <= 30) { txt += ' · in ' + Math.max(1, Math.round(mins)) + ' min'; if (p.why === 'night') document.body.classList.add('wind'); }
+  el.textContent = txt;
+  if (mins <= 30 && p.why === 'night') {           // a ring that empties as 22:00 comes closer
+    const C = 2 * Math.PI * 6;
+    el.insertAdjacentHTML('beforeend', `<svg class="ring" viewBox="0 0 16 16"><circle class="bg" cx="8" cy="8" r="6"/>` +
+      `<circle class="fg" cx="8" cy="8" r="6" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - mins / 30)).toFixed(2)}"/></svg>`);
+  }
+  el.className = 'power' + (p.source === 'hermes' ? ' hermes' : '') + (mins <= 30 ? ' soon' : '');
+}
+
+const ORDS = ['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth','twenty-first','twenty-second','twenty-third','twenty-fourth','twenty-fifth','twenty-sixth','twenty-seventh','twenty-eighth','twenty-ninth','thirtieth','thirty-first'];
+function render() {
+  const now = clock();
+  windDown(now);
+  // date line, plus the weather (Celsius) and a warning only when it matters
+  const w = state.weather;
+  const icon = w && (w.code != null || WXQ) ? `<svg class="dicon" viewBox="0 0 60 66"><g class="wx">${wxIcon(w.code, w.day, now)}</g></svg>` : '';
+  const longDate = now.toLocaleDateString('en-US', {weekday:'long'}) + ', the ' + ORDS[now.getDate() - 1] + ' of ' + now.toLocaleDateString('en-US', {month:'long'});
+  $('date').innerHTML = [longDate,
+                         w ? icon + esc(w.temp + '° ' + w.text) : '', w && w.note ? esc(w.note) : '',
+                         w && w.aqi >= 101 ? 'AQI ' + w.aqi : ''].filter(Boolean).map(x => x).join(' · ');
+  setClock(now);
+  if (!welcomeUntil || Date.now() > welcomeUntil) setHeadline(data.headline || '\u00a0');
+  const up = at(data.updated);
+  // left of the power note: what Spotify is playing; otherwise only a warning if Hermes's data is stale
+  renderMusic();
+  terrain(now);
+  renderIsland();
+  power(now);
+  $('focus').innerHTML = rows((data.focus || []).slice(0, 3).map((f, i) => ({...f, _rest: i > 0})), f =>
+    `<li class="${isFresh('focus', f.title + '|' + (f._rest ? '' : f.detail || '')) ? 'fresh' : ''}"><b>${esc(f.title)}</b>${f.detail && !f._rest ? '<span>' + esc(f.detail) + '</span>' : ''}</li>`, 'Nothing pressing.');
+  // unsubmitted work, overdue first (up to two weeks back), then by due time
+  const due = (data.due || []).filter(x => !x.submitted).map(x => ({...x, d: at(x.due)}))
+    .filter(x => x.d && now - x.d < 14 * 86400e3).sort((a, b) => a.d - b.d);
+  const amb = data.ambient || {};
+  const grades = [...(data.grades || [])];
+  for (const n of amb.near || []) if (!grades.some(g => g.item === n.item || g.course === n.item)) grades.push(n);
+  const counts = (amb.countdowns || []).map(c => ({...c, d: at(c.date + 'T00:00:00')})).filter(c => c.d && c.d > now);
+  $('due').innerHTML = !due.length && counts.length ? '' : rows(due.slice(0, grades.length ? 3 : 5), x => {
+    const late = x.d <= now, urgent = late || x.d - now < 3 * 3600e3;
+    const tag = late ? 'overdue' : urgent ? 'in ' + left(x.d - now) : when(x.d, now);
+    const fr = isFresh('due', x.title + '|' + x.due) ? ' fresh' : '';
+    return `<li class="${urgent ? 'urgent' : ''}${late ? ' late' : ''}${fr}" data-due="${x.d.getTime()}"><span class="when">${esc(tag)}</span>` +
+           `<b>${esc(x.title)}</b>${x.course || x.note ? '<span>' + esc([x.course, x.note].filter(Boolean).join(' · ')) + '</span>' : ''}</li>`;
+  }, 'Nothing coming up.');
+  $('gradesWrap').innerHTML = grades.length ? '<h2 class="sub">Grades</h2>' + rows(grades.slice(0, 2), g =>
+    `<li class="${isFresh('grades', g.item + '|' + g.score) ? 'fresh' : ''}"><span class="when">${esc(g.score)}</span><b>${esc(g.item)}</b><span>${esc([g.course, g.note].filter(Boolean).join(' · '))}</span></li>`, '') : '';
+  const goals = amb.goals || [];
+  $('personal').innerHTML = !(data.personal || []).length && goals.length ? '' : rows((data.personal || []).slice(0, 2), p =>
+    `<li class="${isFresh('personal', p.title + '|' + p.detail) ? 'fresh' : ''}"><b>${esc(p.title)}</b><span>${esc(p.detail)}</span></li>`, 'Nothing new.');
+  // countdowns: whole days to the date (midnight to midnight), so they tick over at 00:00
+  const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  $('countWrap').innerHTML = counts.length ? (due.length || grades.length ? '<h2 class="sub">Countdown</h2>' : '') + '<ol class="amb">' +
+    counts.slice(0, Math.max(1, Math.min(3, 5 - Math.min(due.length, grades.length ? 3 : 5) - Math.min(grades.length, 2)))).map(c => {
+      const n = Math.round((c.d - today0) / 86400e3);
+      const day = c.d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+      return `<li class="one ${esc(c.kind || '')}"><span class="when"><b>${n}</b> ${n === 1 ? 'day' : 'days'}</span><b>${esc(c.label)}<em>${esc(day)}</em></b></li>`;
+    }).join('') + '</ol>' : '';
+  $('goalsWrap').innerHTML = goals.length ? ((data.personal || []).length ? '<h2 class="sub">Goals</h2>' : '') + '<ol class="amb">' +
+    goals.map(g => {
+      const of = Math.max(1, g.of || 1);
+      return `<li><span class="when"><b>${g.done}</b> / ${of}</span><b>${esc(g.title)}</b>` +
+             `<span>${esc(g.next || g.unit || '')}</span></li>`;
+    }).join('') + '</ol>' : '';
+  commitSeen();
+  for (const el of document.querySelectorAll('#gradesWrap li.fresh .when')) rollNumbers(el);
+  tickDue();
+  fit();
+}
+
+// Safety net: a column that still overflows loses whole rows from the bottom, never half a row.
+function fit() {
+  for (const sec of document.querySelectorAll('.bot section')) {
+    let guard = 20;
+    while (sec.scrollHeight > sec.clientHeight + 1 && guard--) {
+      const all = sec.querySelectorAll('li');
+      if (!all.length) break;
+      const last = all[all.length - 1], list = last.parentElement;
+      last.remove();
+      if (!list.children.length) {               // an emptied list takes its heading with it
+        const h = list.previousElementSibling;
+        if (h && h.classList.contains('sub')) h.remove();
+        list.remove();
+      }
+    }
+  }
+}
+
+function load() { fetch('/api/board').then(r => r.json()).then(d => { data = d; render(); }).catch(() => {}); }
+
+
+// ---- reply cards ------------------------------------------------------------------------
+const PAL = ['#2E2C27', '#C6613F', '#8A8579', '#4D7A57', '#B4B3A8'];
+const num = v => Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10);
+const delta = d => d ? `<span class="delta ${/^\+/.test(d) ? 'up' : ''}">${esc(d)}</span>` : '';
+const CARD = {
+  text: c => `<p style="margin:0;font-size:19px;color:var(--ink)">${esc(c.text)}</p>`,
+  list: c => `<ul>${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`,
+  steps: c => `<ol class="c-steps">${c.items.map(x => `<li><b>${esc(x.title)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ''}</li>`).join('')}</ol>`,
+  checklist: c => `<ul class="c-check">${c.items.map(x => `<li class="${x.done ? 'done' : ''}">${esc(x.text)}</li>`).join('')}</ul>`,
+  table: c => `<table><tr>${c.columns.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${c.rows.map(r => `<tr>${r.map((v, i) => `<td${i ? '' : ' class="ink"'}>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`,
+  stat: c => `<div class="c-stat"><span class="num">${esc(c.value)}${delta(c.delta)}</span><span class="lab">${esc(c.label)}</span>${c.note ? `<span style="font-size:15px">${esc(c.note)}</span>` : ''}</div>`,
+  stats: c => `<div class="c-stats">${c.items.map(x => `<div><span class="num">${esc(x.value)}</span>${esc(x.label)}${delta(x.delta)}</div>`).join('')}</div>`,
+  bars: c => {
+    const W = 420, H = 170, max = Math.max(...c.items.map(x => x.value), 1), bw = W / c.items.length;
+    const hi = c.items.reduce((a, x, i) => x.value > c.items[a].value ? i : a, 0);
+    return `<svg class="chart" viewBox="0 0 ${W} ${H + 40}">${c.items.map((x, i) => {
+      const h = Math.max(2, (H - 22) * x.value / max), xx = i * bw + bw * .2, w = bw * .6;
+      return `<rect class="bar ${i === hi ? 'hi' : ''}" x="${xx}" y="${H - h}" width="${w}" height="${h}" rx="2" style="animation-delay:${300 + i * 70}ms"/>` +
+             `<text class="v" x="${xx + w / 2}" y="${H - h - 6}" text-anchor="middle">${num(x.value)}${esc(c.unit || '')}</text>` +
+             `<text x="${xx + w / 2}" y="${H + 20}" text-anchor="middle">${esc(x.label)}</text>`;
+    }).join('')}<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="#E4E3DC"/></svg>`;
+  },
+  line: c => {
+    const W = 420, H = 150, P = c.points, vs = P.map(p => p.value), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+    const X = i => P.length > 1 ? 10 + i * (W - 20) / (P.length - 1) : W / 2, Y = v => 14 + (H - 28) * (1 - (v - lo) / span);
+    const d = P.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(p.value).toFixed(1)).join(' ');
+    const last = P.length - 1;
+    return `<svg class="chart" viewBox="0 0 ${W} ${H + 30}"><path class="ln" pathLength="1" d="${d}"/>` +
+      P.map((p, i) => `<circle class="dot" cx="${X(i)}" cy="${Y(p.value)}" r="${i === last ? 5 : 3}"/>` +
+        ((i === 0 || i === last || P.length <= 6) ? `<text x="${X(i)}" y="${H + 22}" text-anchor="${i === 0 ? 'start' : i === last ? 'end' : 'middle'}">${esc(p.label)}</text>` : '')).join('') +
+      `<text class="v" x="${X(last) - 8}" y="${Y(P[last].value) - 12}" text-anchor="end">${num(P[last].value)}${esc(c.unit || '')}</text></svg>`;
+  },
+  donut: c => {
+    const tot = c.items.reduce((a, x) => a + x.value, 0) || 1;
+    let off = 0;
+    const segs = c.items.map((x, i) => {
+      const len = 100 * x.value / tot, seg = `<circle class="seg" cx="75" cy="75" r="58" pathLength="100" stroke="${PAL[i % PAL.length]}" stroke-dasharray="${Math.max(0, len - .8)} ${100 - len + .8}" stroke-dashoffset="${-off}"/>`;
+      off += len; return seg;
+    }).join('');
+    return `<div class="c-donut"><svg class="chart" viewBox="0 0 150 150">${segs}${c.center ? `<text class="ctr" x="75" y="84" text-anchor="middle">${esc(c.center)}</text>` : ''}</svg>` +
+      `<ul class="legend">${c.items.map((x, i) => `<li><i style="background:${PAL[i % PAL.length]}"></i>${esc(x.label)}<b style="margin-left:auto">${num(x.value)}</b></li>`).join('')}</ul></div>`;
+  },
+  progress: c => `<ul class="c-prog">${c.items.map(x => `<li><div class="row"><span>${esc(x.label)}</span><b>${num(x.value)} / ${num(x.max)}</b></div>` +
+    `<div class="track"><div class="fill" style="width:${Math.min(100, 100 * x.value / (x.max || 1))}%"></div></div></li>`).join('')}</ul>`,
+  timeline: c => `<div class="c-tl"><ol>${c.items.map(x => `<li><em>${esc(x.at)}</em><div><b>${esc(x.label)}</b>${x.detail ? `<span>${esc(x.detail)}</span>` : ''}</div></li>`).join('')}</ol></div>`,
+  agenda: c => `<ul class="c-ag">${c.items.map(x => `<li><em>${esc(x.time)}</em><div><b>${esc(x.title)}</b>${x.where ? `<span>${esc(x.where)}</span>` : ''}</div></li>`).join('')}</ul>`,
+  compare: c => `<div class="c-cmp">${c.columns.map(col => `<div><h4>${esc(col.title)}</h4><ul>${col.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>`,
+  quote: c => `<div class="c-quote"><blockquote>${esc(c.text)}</blockquote>${c.by ? `<div class="by">${esc(c.by)}</div>` : ''}</div>`,
+  definition: c => `<div class="c-def"><div class="term">${esc(c.term)}</div>${c.reading ? `<div class="reading">${esc(c.reading)}</div>` : ''}<div class="meaning">${esc(c.meaning)}</div></div>`,
+  countdown: c => `<div class="c-count"><span class="num" data-to="${esc(c.to)}">--:--</span>${esc(c.label)}</div>`,
+  keyvalue: c => `<ul class="c-kv">${c.items.map(x => `<li><b>${esc(x.key)}</b><span>${esc(x.value)}</span></li>`).join('')}</ul>`,
+  callout: c => `<div class="c-call ${esc(c.tone)}"><p>${esc(c.text)}</p></div>`,
+  code: c => `<div class="c-code"><pre>${esc(c.text)}</pre></div>`,
+};
+function cardsHTML(list) {
+  if (!list || !list.length) return '';
+  return `<div class="cards n${Math.min(list.length, 3)}">` + list.slice(0, 3).map((c, i) => {
+    let inner = '';
+    try { inner = (CARD[c.type] || (() => ''))(c); } catch (e) { inner = ''; }
+    const flat = c.type === 'callout';
+    return `<div class="card${flat ? ' c-call-wrap' : ''}" style="--i:${i}${flat ? ';border-top:0' : ''}">${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${inner}</div>`;
+  }).join('') + '</div>';
+}
+function tickCountdowns() {
+  for (const el of document.querySelectorAll('.c-count .num[data-to]')) {
+    const ms = new Date(el.dataset.to) - new Date();
+    if (isNaN(ms)) continue;
+    const m = Math.max(0, Math.floor(ms / 60000));
+    el.textContent = ms <= 0 ? 'now' : m >= 60 ? Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'
+                                    : m + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  }
+}
+setInterval(tickCountdowns, 1000);
+
+// ---- chat mode ----------------------------------------------------------------------
+const THINK = '<svg class="thinking" viewBox="0 0 260 34"><path pathLength="100" d="M4,26 C40,24 70,28 100,25 S130,8 150,8 S175,24 200,26 S240,25 256,26"/></svg>';
+let chatSeen = new Map(), draftText = '', draftRect = null, typingTimer;
+
+function msgHTML(m) {
+  if (m.role === 'user')
+    return `<div class="who">You</div><div class="text">${esc(m.text)}</div>`;
+  const r = m.reply || {};
+  const body = m.status === 'waiting' ? THINK
+    : m.status === 'timeout' ? '<div class="quiet">No answer from Hermes yet.</div>'
+    : `<div class="say">${esc(r.say || '')}</div>${cardsHTML(r.cards)}`;
+  return `<div class="who">Hermes</div>${body}`;
+}
+
+function renderDraft(d) {
+  const el = $('draft'), t = d.text || '', c = Math.min(d.cursor ?? t.length, t.length);
+  // characters past the part that was already on screen fade in; the rest stay still
+  let same = 0;
+  while (same < t.length && same < draftText.length && t[same] === draftText[same]) same++;
+  const ch = (s, from) => [...s].map((x, i) => `<span class="${from + i >= same ? 'ch' : ''}">${esc(x)}</span>`).join('');
+  el.innerHTML = t ? ch(t.slice(0, c), 0) + '<span class="caret"></span>' + ch(t.slice(c), c)
+                   : '<span class="caret"></span><span class="ph">Ask Hermes anything</span>';
+  if (t !== draftText) {
+    el.classList.add('typing');
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => el.classList.remove('typing'), 700);
+  }
+  if (t) draftRect = el.getBoundingClientRect();
+  draftText = t;
+}
+
+// ---- the frosted snapshot behind the chat ---------------------------------------
+let snapReady = false, snapTimer, settleTimer;
+function refreshSnap() {
+  if (document.body.classList.contains('chat') || document.hidden) return;   // never capture the chat itself
+  const img = new Image();
+  img.onload = () => {
+    if (document.body.classList.contains('chat')) return;
+    const cv = $('snap'), g = cv.getContext('2d');
+    g.filter = 'blur(5px)';                       // at 1/4 scale this reads as a ~20 px blur
+    g.drawImage(img, -8, -8, cv.width + 16, cv.height + 16);
+    g.filter = 'none';
+    g.fillStyle = 'rgba(252,252,251,.62)';        // paper wash so the chat text reads on top
+    g.fillRect(0, 0, cv.width, cv.height);
+    snapReady = true;
+  };
+  img.src = '/api/snapshot.png?t=' + Date.now();
+}
+function snapSoon(ms = 1500) { clearTimeout(snapTimer); snapTimer = setTimeout(refreshSnap, ms); }
+setInterval(refreshSnap, 60000);
+
+// frame rate during a transition, logged by the server so motion can be tuned by numbers
+function measure(what) {
+  let n = 0, worst = 0;
+  const t0 = performance.now();
+  let last = t0;
+  const f = t => {
+    n++; worst = Math.max(worst, t - last); last = t;
+    if (t - t0 < 800) requestAnimationFrame(f);
+    else fetch('/api/chat', {method: 'POST', body: JSON.stringify({type: 'perf', what,
+               fps: Math.round(n * 1000 / (t - t0)), worst: Math.round(worst)})}).catch(() => {});
+  };
+  requestAnimationFrame(f);
+}
+
+function setOpen(open) {
+  const b = document.body;
+  if (open === b.classList.contains('chat')) return;
+  clearTimeout(settleTimer);
+  b.classList.remove('settled');
+  b.classList.toggle('nosnap', open && !snapReady);
+  b.classList.toggle('chat', open);
+  measure(open ? 'open' : 'close');
+  if (open) settleTimer = setTimeout(() => b.classList.add('settled'), 650);
+  else snapSoon(900);
+}
+
+function renderChat(c) {
+  if (!c) return;
+  setOpen(!!c.open);
+  $('kb').textContent = c.keyboard ? c.keyboard : 'keyboard asleep';
+  $('kb').classList.toggle('on', !!c.keyboard);
+  const shown = c.messages.slice(-2), log = $('log'), ids = new Set(shown.map(m => m.id));
+  for (const [id, el] of chatSeen) if (!ids.has(id)) {
+    chatSeen.delete(id);
+    el.style.animation = 'none';
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-28px)' }],
+               { duration: 320, easing: 'ease-in', fill: 'forwards' }).onfinish = () => el.remove();
+  }
+  const sentFrom = draftRect;
+  for (const m of shown) {
+    const key = m.status + JSON.stringify(m.reply || '');
+    let el = chatSeen.get(m.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'msg ' + m.role;
+      el.dataset.key = key;
+      el.innerHTML = msgHTML(m);
+      log.appendChild(el);
+      chatSeen.set(m.id, el);
+      // a line just sent: lift it from the input row into its place in the conversation
+      if (m.role === 'user' && sentFrom && c.open && m === shown[0]) {
+        const to = el.getBoundingClientRect(), k = to.width / el.offsetWidth || 1;   // rect px per CSS px under zoom
+        el.style.animation = 'none';
+        el.animate([{ transform: `translate(${(sentFrom.left - to.left) / k}px, ${(sentFrom.top - to.top) / k}px) scale(1.4)`, transformOrigin: '0 0' },
+                    { transform: 'none', transformOrigin: '0 0' }],
+                   { duration: 650, easing: getComputedStyle(document.documentElement).getPropertyValue('--spring') });
+      }
+    } else if (el.dataset.key !== key) {          // Hermes answered: swap the waiting line for the reply
+      el.dataset.key = key;
+      el.innerHTML = msgHTML(m);
+    }
+  }
+  tickCountdowns();
+  if (!(c.draft.text)) draftRect = null;
+  renderDraft(c.draft);
+}
+
+// ---- Hermes at work card ----------------------------------------------------------
+let hxLast = '', hxStart = 0, hxBusy = false;
+const hxTag = {terminal:'shell', browser:'browser', search:'web', file:'files', code:'python', agent:'agents', skill:'skill', vault:'login', ask:'you', vision:'vision', tts:'voice', tool:'tool'};
+function renderAgent() {
+  const a = state.agent || {on:false}, el = $('hx'), j = JSON.stringify(a);
+  if (j === hxLast) return;
+  hxLast = j;
+  const h0 = el.classList.contains("on") ? el.getBoundingClientRect().height : 0;
+  if (!a.on) { el.classList.remove('on', 'busy'); return; }
+  const cron = a.src === 'cron', run = a.run || [], last = a.last;
+  el.classList.toggle('cron', cron); el.classList.toggle('busy', !!a.busy);
+  $('hxs').textContent = (cron ? 'background job' : 'working for you') + (a.busy ? '' : ' · done');
+  if (a.busy && !hxBusy) hxStart = Date.now();
+  hxBusy = !!a.busy;
+  let h = '';
+  const line = (r, live) => {
+    const t = '<span class="tag">' + (hxTag[r.kind] || 'tool') + '</span>';
+    if (r.kind === 'terminal') return '<div>' + (live ? '<span class="ps">$</span> ' : '<span class="dim">$ </span>') + esc(r.label) + (live ? '<span class="cur"></span>' : '') + '</div>';
+    return '<div>' + t + (r.url ? esc(r.url) + ' · ' : '') + esc(r.label) + (live ? '<span class="cur"></span>' : '') + '</div>';
+  };
+  if (!cron) for (const l of (a.log || []).slice(0, -1).slice(-2)) h += '<div class="dim">' + (l.ok ? '✓ ' : '✗ ') + esc(l.label) + '</div>';
+  if (run.length) {
+    for (const r of run.slice(-(cron ? 1 : 2))) h += line(r, true);
+  } else if (last) {
+    h += line(last, false).replace('<div>', '<div class="dim">');
+    if (!cron && last.out && last.out.length) h += last.out.map(o => '<div class="out">' + esc(o) + '</div>').join('');
+    if (last.code != null && last.kind === 'terminal') h += '<div class="' + (last.code ? 'bad' : 'ok') + '">' + (last.code ? '✗ exit ' + last.code : '✓ done') + '</div>';
+    else h += '<div class="' + (last.ok ? 'ok' : 'bad') + '">' + (last.ok ? '✓ done' : '✗ failed') + '</div>';
+  }
+  if (a.busy && !run.length) h += '<div class="think"><span class="ps">›</span> thinking<i>.</i><i>.</i><i>.</i></div>';
+  $('hxl').innerHTML = h;
+  const shot = !cron && a.shot, img = $('hxi');
+  el.classList.toggle('shot', !!shot);
+  if (shot) { const u = '/agent_shot.png?v=' + a.shot; if (img.getAttribute('src') !== u) img.src = u; }
+  el.classList.add('on');
+  // morph: animate the card from its old height to its new natural height instead of snapping
+  if (h0) {
+    el.style.height = ''; const h1 = el.getBoundingClientRect().height;
+    if (Math.abs(h1 - h0) > 1) {
+      el.style.height = h0 + 'px'; el.getBoundingClientRect(); el.style.height = h1 + 'px';
+      clearTimeout(el._hxt); el._hxt = setTimeout(() => { el.style.height = ''; }, 700);
+    }
+  }
+}
+setInterval(() => { if (!hxBusy) { $('hxt').textContent = ''; return; } const s = Math.round((Date.now() - hxStart) / 1000);
+  $('hxt').textContent = s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; }, 1000);
+
+let mtime, page, lastRest;
+new EventSource('/events').onmessage = e => {
+  state = JSON.parse(e.data);
+  // the board's own code changed on the Pi: reload so the TV runs the new version
+  if (page === undefined) page = state.page;
+  else if (state.page && state.page !== page) { (window.top || window).location.reload(); return; }
+  renderChat(state.chat);
+  renderAgent();
+  checkHome();
+  tickDot();
+  renderMusic();
+  renderLyrics();
+  renderFoot();
+  // keystrokes, music, health, prices and motion are handled above; redraw the board only for the rest
+  const rest = JSON.stringify({...state, chat: null, agent: null, music: state.music && state.music.track, health: null, market: null, lyrics: null, blink: null});
+  if (rest === lastRest) return;
+  lastRest = rest;
+  snapSoon();                                     // the board changed: refresh the frosted copy
+  if (state.board_mtime !== mtime) { if (mtime) boardChangedAt = Date.now(); mtime = state.board_mtime; load(); } else render();
+};
+setInterval(render, 20000);
+load();
+</script>
+</body>
+</html>

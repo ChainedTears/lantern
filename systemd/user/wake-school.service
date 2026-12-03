@@ -1,0 +1,5 @@
+[Unit]
+Description=School-day wake alarm
+[Service]
+Type=oneshot
+ExecStart=/home/arthur/wake/school_wake.sh

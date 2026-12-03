@@ -1,0 +1,11 @@
+[Unit]
+Description=Wall panel keyboard station (Bluetooth keyboard -> TV chat)
+After=bluetooth.service wallpanel-tv-server.service
+
+[Service]
+ExecStart=/usr/bin/python3 /home/arthur/wallpanel/tv/keyboard.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

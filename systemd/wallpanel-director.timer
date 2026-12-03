@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the wall panel director every minute
+
+[Timer]
+OnBootSec=30
+OnCalendar=*-*-* *:*:05
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Wall panel director (TV power and view)
+After=wallpanel-tv-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /home/arthur/wallpanel/tv/director.py apply

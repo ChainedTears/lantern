@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><style>
+html,body{margin:0;height:100%;overflow:hidden;cursor:none;font-family:sans-serif;animation:f 1s steps(1) infinite}
+@keyframes f{0%{background:#fff;color:#c00}50%{background:#f00;color:#fff}}
+h1{font-size:18vw;text-align:center;margin:14vh 0 0}p{font-size:6vw;text-align:center}
+</style><h1>WAKE UP</h1><p id=l>&nbsp;</p>
+<script>
+// live time and weekday, so the page never shows a stale one-off message (it said "3:30am Tahoe day" until Dec 1)
+const tick = () => { const d = new Date();
+  document.getElementById('l').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') +
+    ' \u2014 ' + d.toLocaleDateString('en-US', {weekday: 'long'}) + ', Arthur'; };
+tick(); setInterval(tick, 5000);
+</script>

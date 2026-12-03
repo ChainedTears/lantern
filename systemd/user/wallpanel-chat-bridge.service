@@ -1,0 +1,19 @@
+[Unit]
+Description=Wall panel keyboard -> Hermes chat bridge (answers questions typed on the Pi 4)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/arthur/wallpanel-push
+Environment=PATH=/home/arthur/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment="ASK_CMD=/home/arthur/wallpanel-push/ask_hermes.sh {prompt}"
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/arthur/wallpanel-push/chat_bridge.py
+StandardOutput=append:/home/arthur/wallpanel-push/chat_bridge.log
+StandardError=append:/home/arthur/wallpanel-push/chat_bridge.log
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

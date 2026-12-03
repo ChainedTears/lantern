@@ -1,0 +1,22 @@
+[Unit]
+Description=Wall panel TV kiosk
+After=wallpanel-tv-server.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=root
+Environment=XDG_RUNTIME_DIR=/run/wallpanel-tv
+Environment=HOME=/root
+EnvironmentFile=-/home/arthur/wallpanel/state/kiosk.env
+ExecStartPre=-/bin/mkdir -p /run/wallpanel-tv
+ExecStartPre=-/bin/chmod 700 /run/wallpanel-tv
+ExecStart=/usr/bin/cage -s -- /usr/bin/chromium --no-sandbox --kiosk \
+  --ozone-platform=wayland \
+  --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
+  --app=${WALL_URL}
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Wall panel view server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/arthur/wallpanel/tv
+ExecStart=/usr/bin/python3 /home/arthur/wallpanel/tv/server.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

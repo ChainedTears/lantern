@@ -1,0 +1,13 @@
+# runtime state, credentials and data pushed by the agent: never commit
+state/
+tv/data/board.json
+tv/data/schedule.json
+tv/data/*.png
+touch_cal.json
+*.env
+wake/alarm.wav
+__pycache__/
+*.pyc
+*.bak*
+*.tmp
+.venv*/

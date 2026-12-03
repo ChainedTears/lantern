@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>wall</title>
+<style>
+  @font-face { font-family:'Serif'; src:url('fonts/SourceSerif4.ttf') format('truetype'); font-weight:200 900; }
+  @font-face { font-family:'Sans'; src:url('fonts/Inter.ttf') format('truetype'); font-weight:100 900; }
+  html,body { margin:0; height:100%; background:#000; overflow:hidden; cursor:none; }
+  iframe { border:0; width:100vw; height:100vh; display:block; opacity:1; transition:opacity .35s ease; }
+  iframe.fading { opacity:0; }
+</style>
+</head>
+<body>
+<iframe id="v" src="/view"></iframe>
+<script>
+let current = null;
+function swap(view) {
+  const f = document.getElementById('v');
+  f.classList.add('fading');
+  setTimeout(() => {
+    f.src = '/view?x=' + Date.now();
+    f.onload = () => f.classList.remove('fading');
+  }, 350);
+}
+const ARTIFACT = 'https://claude.ai/artifact/1xo5vxQj9xBxhDJYR2xKwk';
+fetch('/api/view').then(r => r.json()).then(d => {
+  if (d.view === 'artifact') location.replace(ARTIFACT);
+}).catch(() => {});
+const es = new EventSource('/events');
+es.onmessage = (e) => {
+  const v = JSON.parse(e.data).view;
+  if (v === 'artifact') { location.href = ARTIFACT; return; }   // full navigation: no frame blocking
+  if (current === null) { current = v; return; }
+  if (v !== current) { current = v; swap(v); }
+};
+es.onerror = () => { /* chromium reconnects on its own */ };
+setInterval(() => fetch('/api/view').then(r => r.json()).then(d => {
+  if (current && d.view !== current) { current = d.view; swap(d.view); }
+}).catch(() => {}), 30000);
+</script>
+</body>
+</html>

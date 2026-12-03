@@ -1,0 +1,337 @@
+[
+ {
+  "say": "Email Ms. Lee first: five minutes, and it decides whether the late work still counts.",
+  "cards": [
+   {
+    "type": "steps",
+    "title": "Tonight",
+    "items": [
+     {
+      "title": "Email Ms. Lee",
+      "detail": "Ask if the hex panel can still go in late."
+     },
+     {
+      "title": "Vertical Hang Time lab",
+      "detail": "About 40 minutes; the data is already collected."
+     },
+     {
+      "title": "Forces Observations",
+      "detail": "After dinner."
+     }
+    ]
+   },
+   {
+    "type": "countdown",
+    "title": "Bedtime",
+    "to": "2026-10-26T23:00:00-07:00",
+    "label": "In bed by 23:00"
+   }
+  ]
+ },
+ {
+  "say": "Physics is at 92.40%; one missing lab turned in puts you back over 90.",
+  "cards": [
+   {
+    "type": "stats",
+    "items": [
+     {
+      "value": "92.40%",
+      "label": "Honors Physics",
+      "delta": "+0.80"
+     },
+     {
+      "value": "88.10%",
+      "label": "AP Psych"
+     },
+     {
+      "value": "2",
+      "label": "Missing labs"
+     }
+    ]
+   },
+   {
+    "type": "bars",
+    "title": "Physics, last 5 labs",
+    "unit": "%",
+    "items": [
+     {
+      "label": "Friction",
+      "value": 95
+     },
+     {
+      "label": "Ramps",
+      "value": 88
+     },
+     {
+      "label": "Ball lab",
+      "value": 74
+     },
+     {
+      "label": "Hang time",
+      "value": 0
+     },
+     {
+      "label": "Forces",
+      "value": 0
+     }
+    ]
+   },
+   {
+    "type": "line",
+    "title": "Semester grade",
+    "unit": "%",
+    "points": [
+     {
+      "label": "Sep",
+      "value": 94
+     },
+     {
+      "label": "Oct 1",
+      "value": 93
+     },
+     {
+      "label": "Oct 15",
+      "value": 92.1
+     },
+     {
+      "label": "Oct 26",
+      "value": 89.8
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "say": "Here's where your week goes.",
+  "cards": [
+   {
+    "type": "donut",
+    "title": "Homework hours",
+    "center": "11 h",
+    "items": [
+     {
+      "label": "Physics",
+      "value": 4
+     },
+     {
+      "label": "Psych",
+      "value": 3
+     },
+     {
+      "label": "CSP",
+      "value": 2.5
+     },
+     {
+      "label": "English",
+      "value": 1.5
+     }
+    ]
+   },
+   {
+    "type": "progress",
+    "title": "This week",
+    "items": [
+     {
+      "label": "Coding reps",
+      "value": 1,
+      "max": 5
+     },
+     {
+      "label": "Sleep goal",
+      "value": 3,
+      "max": 7
+     },
+     {
+      "label": "Labs done",
+      "value": 3,
+      "max": 5
+     }
+    ]
+   },
+   {
+    "type": "agenda",
+    "title": "Tomorrow",
+    "items": [
+     {
+      "time": "07:15",
+      "title": "Zero period",
+      "where": "Gym"
+     },
+     {
+      "time": "09:28",
+      "title": "Psych",
+      "where": "Room 12"
+     },
+     {
+      "time": "15:25",
+      "title": "Home"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "say": "Two ways to get to school; biking is faster when it's dry.",
+  "cards": [
+   {
+    "type": "compare",
+    "columns": [
+     {
+      "title": "Bike to school",
+      "points": [
+       "20 minutes",
+       "Free",
+       "Rain is a problem"
+      ]
+     },
+     {
+      "title": "Take the bus",
+      "points": [
+       "35 minutes",
+       "$1.25 each way",
+       "Works in any weather"
+      ]
+     }
+    ]
+   },
+   {
+    "type": "callout",
+    "tone": "warn",
+    "text": "You can only contribute what you earned this year."
+   }
+  ]
+ },
+ {
+  "say": "The proverb from this morning, and what it's saying.",
+  "cards": [
+   {
+    "type": "definition",
+    "term": "亡羊补牢",
+    "reading": "wáng yáng bǔ láo",
+    "meaning": "Mend the pen after a sheep is lost: it is never too late to fix a mistake."
+   },
+   {
+    "type": "quote",
+    "text": "The best time to plant a tree was twenty years ago. The second best time is now.",
+    "by": "Proverb"
+   },
+   {
+    "type": "keyvalue",
+    "items": [
+     {
+      "key": "Origin",
+      "value": "Warring States"
+     },
+     {
+      "key": "Use",
+      "value": "Encouragement after a mistake"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "say": "Your due list, and a loop for the CSP lab.",
+  "cards": [
+   {
+    "type": "table",
+    "columns": [
+     "Item",
+     "Course",
+     "Due"
+    ],
+    "rows": [
+     [
+      "Hex panel",
+      "Psych",
+      "overdue"
+     ],
+     [
+      "Vertical Hang Time",
+      "Physics",
+      "Wed"
+     ],
+     [
+      "P1.2 Loops",
+      "CSP",
+      "23:59"
+     ]
+    ]
+   },
+   {
+    "type": "checklist",
+    "title": "Before bed",
+    "items": [
+     {
+      "text": "Pack Unit 0 notes",
+      "done": true
+     },
+     {
+      "text": "Charge laptop"
+     },
+     {
+      "text": "Email Ms. Lee"
+     }
+    ]
+   },
+   {
+    "type": "code",
+    "lang": "python",
+    "text": "for i in range(5):\n    print(i * i)"
+   }
+  ]
+ },
+ {
+  "say": "A plain answer, a list, a timeline and a note.",
+  "cards": [
+   {
+    "type": "text",
+    "text": "Newton's second law: the net force on an object equals its mass times its acceleration."
+   },
+   {
+    "type": "list",
+    "title": "Remember",
+    "items": [
+     "F = ma",
+     "Units: newtons",
+     "Direction matters"
+    ]
+   },
+   {
+    "type": "timeline",
+    "title": "Today",
+    "items": [
+     {
+      "at": "15:25",
+      "label": "Home"
+     },
+     {
+      "at": "16:00",
+      "label": "Email Ms. Lee",
+      "detail": "Hex panel"
+     },
+     {
+      "at": "18:00",
+      "label": "Dinner"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "say": "That one's done.",
+  "cards": [
+   {
+    "type": "callout",
+    "tone": "good",
+    "text": "P1.1.9 is submitted and graded 10/10."
+   },
+   {
+    "type": "stat",
+    "value": "10/10",
+    "label": "P1.1.9 Algorithms & Art",
+    "note": "Posted today"
+   }
+  ]
+ }
+]
